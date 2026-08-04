@@ -24,10 +24,9 @@ function formatSize(bytes) {
 
 /** 获取文件完整下载 URL */
 function getFileUrl(name) {
-    // 使用相对路径, 适配任意部署域名 (含子路径, 如 GitHub Pages 项目页)
-    const base = document.querySelector("base");
-    const prefix = base ? base.getAttribute("href") : "";
-    return `${prefix}files/${name}`;
+    // 真实页面位于 /dl/, 测试文件位于根 /files/, 使用相对路径 ../files/
+    // 适配任意部署域名 (含子路径, 如 GitHub Pages 项目页)
+    return `../files/${name}`;
 }
 
 /** 显示 toast 提示 */

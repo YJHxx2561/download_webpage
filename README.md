@@ -1,8 +1,18 @@
-# 文件下载测试中心 (Download Webpage)
+# Download Webpage
 
-一个静态网页项目,提供从 **1KB 到 25MB** 不同大小的文件下载,用于 **流量测试 / 网速测试 / CDN 测速**。
+一个静态网页项目,提供从 **1KB 到 25MB** 不同大小的文件下载,用于 **网速测试 / CDN 测速 / 下载测试**。
 
-主体是一个纯静态网页 (HTML + CSS + JS,无构建步骤),配套 Python 脚本用于生成测试文件与批量下载刷流量。支持一键部署到 **Cloudflare Pages**、**EdgeOne**、**GitHub Pages**。
+主体为纯静态网页 (HTML + CSS + JS,无构建步骤),配套 Python 脚本用于生成测试文件与批量循环下载。支持直接部署到 **Cloudflare Pages**、**EdgeOne**、**GitHub Pages**(三平台均无需构建命令,直接上传即可)。
+
+---
+
+## 🔒 伪装设计
+
+- **根路径 `/`** 伪装为 nginx 默认欢迎页 (`index.html`),并附带 `50x.html` 错误页,看起来像一台刚装好 nginx 的服务器
+- **真实下载页隐藏在 `/dl/` 路径下** (`dl/index.html`),且已设置 `<meta name="robots" content="noindex, nofollow">` 防止搜索引擎收录
+- 页面文案不出现任何敏感字眼
+
+> 如需更换隐藏路径,直接重命名 `dl/` 文件夹即可 (内部均为相对路径 `../files/`、`../css/`、`../js/`,无需改动代码)。
 
 ---
 
@@ -12,9 +22,8 @@
 - 🌙 默认暗黑模式,支持明暗主题切换 (记忆偏好)
 - 📱 移动端响应式适配,文件逐行居中显示
 - 📋 每个文件提供「下载」与「复制直链」按钮
-- ⚡ 纯静态,无需构建,部署即用
-- 🐍 配套 Python 脚本: 生成文件 / 批量循环下载刷流量
-- 🚀 支持部署到 Cloudflare Pages / EdgeOne / GitHub Pages
+- ⚡ 纯静态,无需构建,直接上传即用
+- 🐍 配套 Python 脚本: 生成文件 / 批量循环下载
 
 ---
 
@@ -22,7 +31,10 @@
 
 ```
 download_webpage/
-├── index.html              # 静态网页主页面
+├── index.html              # [伪装] nginx 默认欢迎页 (根路径)
+├── 50x.html                # [伪装] nginx 错误页
+├── dl/                     # [隐藏] 真实下载面板
+│   └── index.html          #   访问 /dl/ 打开
 ├── css/
 │   └── style.css           # 暗黑模式样式 (含移动端适配)
 ├── js/
@@ -40,9 +52,7 @@ download_webpage/
 │   └── 25MB
 ├── scripts/
 │   ├── generate_files.py   # 生成不同大小测试文件
-│   └── download_test.py    # 批量循环下载刷流量脚本
-├── .github/workflows/
-│   └── deploy.yml          # GitHub Pages 自动部署工作流
+│   └── download_test.py    # 批量循环下载脚本
 ├── _headers                # Cloudflare Pages 请求头配置
 ├── wrangler.toml           # Cloudflare Pages 配置 (CLI 部署用)
 ├── edgeone.json            # EdgeOne Pages 配置
@@ -95,18 +105,13 @@ python scripts/generate_files.py --clean
 # Python 3
 python -m http.server 8000
 
-# 然后浏览器打开 http://localhost:8000
+# 根路径 (伪装页): http://localhost:8000/
+# 真实下载页:       http://localhost:8000/dl/
 ```
 
-或使用 Node 生态:
+### 3. 批量循环下载 (Python 脚本)
 
-```bash
-npx serve .
-```
-
-### 3. 批量下载刷流量 (Python 脚本)
-
-部署站点后,可用 `download_test.py` 批量循环下载进行流量测试:
+部署站点后,可用 `download_test.py` 批量循环下载进行下载测试:
 
 ```bash
 # 下载站点所有文件各 1 次
@@ -119,27 +124,43 @@ python scripts/download_test.py https://your-site.example.com --loop 10
 python scripts/download_test.py https://your-site.example.com --file 25MB --loop 5
 ```
 
+> 注意: 文件位于根 `/files/`,脚本会从 `<URL>/files/<文件名>` 下载,与伪装页无关。
+
 脚本会输出每次下载的大小、耗时、速度,以及最终汇总。
 
 ---
 
 ## 🚀 部署指南
 
-本项目为纯静态站点,支持以下三种平台部署 (任选其一)。
+本项目为纯静态站点,**三个平台均无需构建命令,直接上传即可**。
 
-### 方式一: Cloudflare Pages
+### 方式一: GitHub Pages (Deploy from a branch)
 
-#### A. 通过 Git 连接 (推荐)
+本项目不含任何 GitHub Actions 工作流,使用 GitHub 原生的「从分支部署」:
 
-1. 将本仓库推送到 GitHub
+1. 将仓库推送到 GitHub
+2. 进入仓库 **Settings** → **Pages**
+3. **Source** 选择 **Deploy from a branch**
+4. **Branch** 选择 `main` 分支, 文件夹选 `/ (root)`
+5. 点击 **Save**,等待几分钟即可访问 `https://<用户名>.github.io/<仓库名>/`
+
+> 仓库已包含 `.nojekyll` 文件,会禁用 Jekyll 处理,确保二进制文件 (如 `files/25MB`) 与无扩展名文件按原样提供。
+>
+> 访问真实下载页: `https://<用户名>.github.io/<仓库名>/dl/`
+
+### 方式二: Cloudflare Pages (直接上传)
+
+#### A. 通过 Git 连接
+
+1. 将仓库推送到 GitHub
 2. 登录 [Cloudflare Dashboard](https://dash.cloudflare.com/) → Workers & Pages → Create → Pages → Connect to Git
 3. 选择本仓库,配置如下:
    - **Framework preset**: None
-   - **Build command**: (留空)
+   - **Build command**: (留空,无需构建)
    - **Build output directory**: `/` (根目录)
-4. 点击 Save and Deploy
+4. 点击 **Save and Deploy**
 
-#### B. 通过 Wrangler CLI
+#### B. 通过 Wrangler CLI 直接上传
 
 ```bash
 # 安装 wrangler
@@ -148,41 +169,23 @@ npm install -g wrangler
 # 登录
 wrangler login
 
-# 部署 (项目首次创建)
+# 直接上传当前目录 (无需构建)
 wrangler pages deploy . --project-name=download-webpage
 ```
 
 `_headers` 文件会自动为 `/files/*` 设置缓存头。
 
----
-
-### 方式二: EdgeOne Pages
+### 方式三: EdgeOne Pages (直接上传)
 
 1. 登录 [EdgeOne 控制台](https://console.cloud.tencent.com/edgeone)
 2. 进入 **站点加速** → **Pages** → 创建项目
-3. 选择 **从 Git 仓库导入**,授权并选择本仓库
-4. 构建配置 (会自动读取 `edgeone.json`):
+3. 选择 **从 Git 仓库导入** 或 **直接上传**,授权并选择本仓库
+4. 构建配置 (会自动读取 `edgeone.json`,均为空构建):
    - **构建命令**: (无)
    - **输出目录**: `.`
 5. 点击部署
 
-`edgeone.json` 中已配置 `/files/*` 的缓存头。
-
----
-
-### 方式三: GitHub Pages
-
-本项目已包含 GitHub Actions 工作流 (`.github/workflows/deploy.yml`),推送到 `main` 分支即自动部署。
-
-#### 配置步骤
-
-1. 将仓库推送到 GitHub
-2. 进入仓库 **Settings** → **Pages**
-3. **Source** 选择 **GitHub Actions**
-4. 推送代码到 `main` 分支,Actions 会自动构建部署
-5. 部署完成后访问 `https://<用户名>.github.io/<仓库名>/`
-
-> 仓库中已包含 `.nojekyll` 文件,确保二进制文件按原样提供,不被 Jekyll 过滤。
+`edgeone.json` 中已配置 `/files/*` 的缓存头,且 `buildCommand` 为空。
 
 ---
 
@@ -190,7 +193,6 @@ wrangler pages deploy . --project-name=download-webpage
 
 - **网速测试**: 下载不同大小文件,直观感受带宽
 - **CDN 测速**: 部署到多地 CDN,对比下载速度
-- **流量统计测试**: 配合 `download_test.py` 循环下载,生成流量
 - **下载组件调试**: 前端测试下载进度、断点续传等功能
 - **网络抖动观察**: 下载大文件时观察速度波动
 
@@ -199,9 +201,9 @@ wrangler pages deploy . --project-name=download-webpage
 ## 📝 技术说明
 
 - 文件内容使用 `os.urandom` / `random.randbytes` 生成,为**随机字节**,CDN 无法压缩,测试结果真实
-- 网页使用相对路径,适配任意部署域名 (含 GitHub Pages 子路径)
+- 真实下载页使用相对路径 (`../files/`),适配任意部署域名 (含 GitHub Pages 子路径)
 - 主题偏好存储于 `localStorage`,下次访问自动应用
-- 支持 `prefers-color-scheme` 的可在此基础上扩展
+- 真实页 `/dl/` 已加 `noindex,nofollow`,不会被搜索引擎收录
 
 ---
 
