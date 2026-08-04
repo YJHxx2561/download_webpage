@@ -1,0 +1,12 @@
+# Cloudflare Pages _headers 配置
+# 文档: https://developers.cloudflare.com/pages/configuration/headers/
+
+# /files/* 下的测试文件: 设置较长的浏览器缓存, 并标记为可缓存
+/files/*
+  Cache-Control: public, max-age=86400
+
+# 静态资源 (CSS/JS)
+/css/*
+  Cache-Control: public, max-age=604800
+/js/*
+  Cache-Control: public, max-age=604800

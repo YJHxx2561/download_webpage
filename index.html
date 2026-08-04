@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>文件下载测试中心 - 流量测试工具</title>
+    <meta name="description" content="提供 1KB - 25MB 不同大小文件的静态下载站点,用于 CDN 测速、流量测试与网速测试">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <header class="header">
+        <div class="container">
+            <h1 class="title">文件下载测试中心</h1>
+            <p class="subtitle">提供 1KB - 25MB 不同大小文件,用于流量 / 网速 / CDN 测试</p>
+            <button id="themeToggle" class="theme-toggle" aria-label="切换主题" title="切换明暗主题">
+                <span class="theme-icon-dark">🌙</span>
+                <span class="theme-icon-light">☀️</span>
+            </button>
+        </div>
+    </header>
+
+    <main class="main container">
+        <section class="info-bar">
+            <span id="fileCount" class="info-item">文件数: -</span>
+            <span id="totalSize" class="info-item">总大小: -</span>
+            <button id="downloadAll" class="btn btn-secondary btn-sm" title="依次下载所有文件">全部下载</button>
+        </section>
+
+        <section class="file-list" id="fileList">
+            <p class="loading">加载中...</p>
+        </section>
+
+        <section class="tips">
+            <h2>使用说明</h2>
+            <ul>
+                <li>点击「下载」按钮可直接下载对应文件</li>
+                <li>点击「复制链接」可复制文件直链,用于 wget / curl 等工具</li>
+                <li>文件内容为随机字节,不可压缩,可真实反映下载速度</li>
+                <li>配合 <code>scripts/download_test.py</code> 可批量循环下载进行刷流量测试</li>
+            </ul>
+        </section>
+    </main>
+
+    <footer class="footer">
+        <div class="container">
+            <p>静态站点 · 支持 Cloudflare Pages / EdgeOne / GitHub Pages 部署</p>
+        </div>
+    </footer>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script src="js/main.js"></script>
+</body>
+</html>
