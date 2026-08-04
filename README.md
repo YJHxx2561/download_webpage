@@ -128,9 +128,9 @@ python scripts/download_test.py https://your-site.example.com --file 25MB --loop
 
 脚本会输出每次下载的大小、耗时、速度,以及最终汇总。
 
-### 4. 带限速的终端下载脚本 (4 种策略)
+### 4. 带限速的终端下载脚本 (5 种策略 + 3 种停止条件)
 
-提供 **3 个跨平台终端脚本**,均支持 4 种下载策略,可按需选用:
+提供 **3 个跨平台终端脚本**,均支持 5 种下载策略 + 3 种停止条件,可按需选用:
 
 | 脚本 | 适用环境 | 依赖 |
 |------|----------|------|
@@ -138,12 +138,20 @@ python scripts/download_test.py https://your-site.example.com --file 25MB --loop
 | `scripts/download_traffic.sh` | Linux / macOS / Windows Git Bash / WSL | bash + curl |
 | `scripts/download_traffic.ps1` | Windows PowerShell 5.1 / 7+ | 纯 PowerShell + .NET,无需外部程序 |
 
-四种策略:
+**五种策略:**
 
 - `full` — **最大速度**,不限速,带宽跑满
 - `fixed` — **固定速度**,指定 `--speed 500KB` / `2MB` 等
-- `jitter` — **准随机限速波动**,无规律,在基准速度附近抖动、每几秒随机切换一次速度区间
+- `jitter` — **准随机限速波动**(倍数制),基准速度 ×倍数区间,每几秒重采样
 - `custom` — 同 `fixed`,别名保留便于记忆
+- `range` — **绝对值带宽区间随机**,指定 `--min-rate` / `--max-rate`,每次下载在 [min,max] 之间随机选速度,且**同一下载会话中途每几秒动态变速**(Python/PS 版支持中途变速;bash 版每文件下载前随机选速,不支持中途变速)
+
+**三种停止条件 (优先级: time > bytes > loop;设置 time/bytes 后 loop 自动视为无限):**
+
+- `--loop N` — 跑 N 轮 (默认 1);`--loop 0` 表示无限循环
+- `--time S` — 总运行时间限制秒数 (如 `--time 600` = 10 分钟),到点即停
+- `--bytes B` — 总流量限制 (如 `--bytes 1GB` / `500MB`),达到即停
+- 不指定 time/bytes 且 `--loop 0` — 一直刷流量直到 Ctrl+C
 
 #### A. Python 版 (推荐,跨平台)
 
@@ -160,12 +168,26 @@ python scripts/download_traffic.py https://your-site.example.com jitter --file a
 # 4) 自定义 800KB/s
 python scripts/download_traffic.py https://your-site.example.com custom --file all  --speed 800KB
 
+# 5) range 模式: 在 [500KB, 2MB] 绝对值区间随机, 同一下载会话中途每 3-10 秒变速
+python scripts/download_traffic.py https://your-site.example.com range --min-rate 500KB --max-rate 2MB --loop 5
+
+# 6) 一直刷流量, 直到累计 1GB
+python scripts/download_traffic.py https://your-site.example.com range --min-rate 500KB --max-rate 2MB --bytes 1GB
+
+# 7) 一直刷流量, 持续 10 分钟 (600 秒)
+python scripts/download_traffic.py https://your-site.example.com full --time 600
+
+# 8) 无限刷流量直到 Ctrl+C (loop=0 且无 time/bytes 限制)
+python scripts/download_traffic.py https://your-site.example.com range --min-rate 1MB --max-rate 5MB --loop 0
+
 # 指定保存目录 (会落盘,每轮一个子目录 loop1/loop2/...)
 python scripts/download_traffic.py https://your-site.example.com fixed  --speed 1MB --loop 2 --save-dir ./downloads
 
-# 调节 jitter 精细参数 (最小/最大倍数, 最短/最长切换秒数)
+# 调节 jitter/range 精细参数 (jitter 最小/最大倍数; 两者最短/最长切换秒数)
 python scripts/download_traffic.py https://your-site.example.com jitter --base 2MB \
     --jmin 0.4 --jmax 1.8 --jsmin 3 --jsmax 10 --loop 5
+python scripts/download_traffic.py https://your-site.example.com range --min-rate 1MB --max-rate 10MB \
+    --jsmin 2 --jsmax 15 --bytes 5GB
 ```
 
 速度单位 (不区分大小写):
@@ -175,14 +197,28 @@ python scripts/download_traffic.py https://your-site.example.com jitter --base 2
 #### B. bash/curl 轻量版 (Linux / Git Bash / WSL)
 
 ```bash
-# 参数顺序: URL MODE [SPEED|LOOP] [LOOP] [--file ...] [--save ...]
+# 位置参数: URL MODE [SPEED|BASE|MIN MAX|LOOP] [--loop N] [--time S] [--bytes B] [--file ...]
 bash scripts/download_traffic.sh https://your-site.example.com full 5
 bash scripts/download_traffic.sh https://your-site.example.com fixed 2M  10 --file 25MB
 bash scripts/download_traffic.sh https://your-site.example.com jitter 1M 3
 bash scripts/download_traffic.sh https://your-site.example.com custom 800K 5
+
+# range 模式: 在 [500K, 2M] 之间随机选速 (每文件换一次, 不支持中途变速)
+bash scripts/download_traffic.sh https://your-site.example.com range 500K 2M 5
+
+# 一直刷流量, 直到累计 1GB
+bash scripts/download_traffic.sh https://your-site.example.com range 500K 2M --bytes 1GB
+
+# 一直刷流量, 持续 10 分钟
+bash scripts/download_traffic.sh https://your-site.example.com full --time 600
+
+# 无限刷流量直到 Ctrl+C
+bash scripts/download_traffic.sh https://your-site.example.com range 1M 5M --loop 0
 ```
 
 依赖: bash + awk + curl (三者在常见 Linux / macOS / Git Bash / WSL 均自带)。
+
+> **bash 版 range 说明**: 因 curl `--limit-rate` 在进程启动后不可动态修改,bash 版 range 模式是"每个文件下载前在 [min,max] 之间随机选一个速度,整次下载保持"。如需"同一下载会话中途变速",请用 Python 或 PowerShell 版。
 
 #### C. PowerShell 版 (Windows 原生)
 
@@ -198,6 +234,18 @@ bash scripts/download_traffic.sh https://your-site.example.com custom 800K 5
 
 # 自定义 500KB/s
 .\scripts\download_traffic.ps1 https://your-site.example.com custom -Speed 500KB -File all
+
+# range 模式: 在 [500KB, 2MB] 之间随机, 同一会话中途变速
+.\scripts\download_traffic.ps1 https://your-site.example.com range -MinRate 500KB -MaxRate 2MB -Loop 5
+
+# 一直刷流量, 直到累计 1GB
+.\scripts\download_traffic.ps1 https://your-site.example.com range -MinRate 500KB -MaxRate 2MB -Bytes 1GB
+
+# 一直刷流量, 持续 10 分钟
+.\scripts\download_traffic.ps1 https://your-site.example.com full -Time 600
+
+# 无限刷流量直到 Ctrl+C
+.\scripts\download_traffic.ps1 https://your-site.example.com range -MinRate 1MB -MaxRate 5MB -Loop 0
 
 # 需要解除一次执行策略 (当前窗口生效即可)
 #   Set-ExecutionPolicy Bypass -Scope Process
