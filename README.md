@@ -128,6 +128,84 @@ python scripts/download_test.py https://your-site.example.com --file 25MB --loop
 
 脚本会输出每次下载的大小、耗时、速度,以及最终汇总。
 
+### 4. 带限速的终端下载脚本 (4 种策略)
+
+提供 **3 个跨平台终端脚本**,均支持 4 种下载策略,可按需选用:
+
+| 脚本 | 适用环境 | 依赖 |
+|------|----------|------|
+| `scripts/download_traffic.py` | Windows / Linux / macOS (推荐) | 仅 Python 3 标准库,零第三方依赖 |
+| `scripts/download_traffic.sh` | Linux / macOS / Windows Git Bash / WSL | bash + curl |
+| `scripts/download_traffic.ps1` | Windows PowerShell 5.1 / 7+ | 纯 PowerShell + .NET,无需外部程序 |
+
+四种策略:
+
+- `full` — **最大速度**,不限速,带宽跑满
+- `fixed` — **固定速度**,指定 `--speed 500KB` / `2MB` 等
+- `jitter` — **准随机限速波动**,无规律,在基准速度附近抖动、每几秒随机切换一次速度区间
+- `custom` — 同 `fixed`,别名保留便于记忆
+
+#### A. Python 版 (推荐,跨平台)
+
+```bash
+# 1) 最大速度: 所有文件循环 5 次 (默认不落盘,只占内存不写磁盘)
+python scripts/download_traffic.py https://your-site.example.com full --loop 5
+
+# 2) 固定 2MB/s 速度: 只下 25MB 文件,循环 10 次
+python scripts/download_traffic.py https://your-site.example.com fixed  --file 25MB --speed 2MB --loop 10
+
+# 3) 准随机抖动速度: 基准 1MB/s,范围 ±~65%,每 2.5~8 秒自动重采样
+python scripts/download_traffic.py https://your-site.example.com jitter --file all  --base 1MB --loop 3
+
+# 4) 自定义 800KB/s
+python scripts/download_traffic.py https://your-site.example.com custom --file all  --speed 800KB
+
+# 指定保存目录 (会落盘,每轮一个子目录 loop1/loop2/...)
+python scripts/download_traffic.py https://your-site.example.com fixed  --speed 1MB --loop 2 --save-dir ./downloads
+
+# 调节 jitter 精细参数 (最小/最大倍数, 最短/最长切换秒数)
+python scripts/download_traffic.py https://your-site.example.com jitter --base 2MB \
+    --jmin 0.4 --jmax 1.8 --jsmin 3 --jsmax 10 --loop 5
+```
+
+速度单位 (不区分大小写):
+- `K`/`KB`、`M`/`MB`、`G`/`GB`、无单位=B/s
+- 例: `500K` `500KB` `2M` `2MB` `1.5G`
+
+#### B. bash/curl 轻量版 (Linux / Git Bash / WSL)
+
+```bash
+# 参数顺序: URL MODE [SPEED|LOOP] [LOOP] [--file ...] [--save ...]
+bash scripts/download_traffic.sh https://your-site.example.com full 5
+bash scripts/download_traffic.sh https://your-site.example.com fixed 2M  10 --file 25MB
+bash scripts/download_traffic.sh https://your-site.example.com jitter 1M 3
+bash scripts/download_traffic.sh https://your-site.example.com custom 800K 5
+```
+
+依赖: bash + awk + curl (三者在常见 Linux / macOS / Git Bash / WSL 均自带)。
+
+#### C. PowerShell 版 (Windows 原生)
+
+```powershell
+# 最大速度, 循环 5 次
+.\scripts\download_traffic.ps1 -Url https://your-site.example.com -Mode full -Loop 5
+
+# 固定速度 2MB/s, 只下 25MB
+.\scripts\download_traffic.ps1 https://your-site.example.com fixed -Speed 2MB -File 25MB -Loop 10
+
+# 准随机抖动 (基准 1MB/s)
+.\scripts\download_traffic.ps1 https://your-site.example.com jitter -Base 1MB -Loop 3
+
+# 自定义 500KB/s
+.\scripts\download_traffic.ps1 https://your-site.example.com custom -Speed 500KB -File all
+
+# 需要解除一次执行策略 (当前窗口生效即可)
+#   Set-ExecutionPolicy Bypass -Scope Process
+```
+
+所有脚本默认**不落盘** (写内存流或 `/dev/null` / `NUL`),不占磁盘。
+指定 `--save-dir` (`-SaveDir`) 才真正写入文件。
+
 ---
 
 ## 🚀 部署指南
