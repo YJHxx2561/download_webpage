@@ -27,7 +27,8 @@ def download_file(base_url: str, file_name: str, timeout: int = 60) -> tuple:
     """
     下载指定文件并返回 (是否成功, 字节数, 耗时秒数, 速度 MB/s)。
     """
-    url = f"{base_url.rstrip('/')}/files/{file_name}"
+    # CLI 使用友好名 (如 25MB), 实际文件带 .bin 扩展名以命中 CDN 缓存
+    url = f"{base_url.rstrip('/')}/files/{file_name}.bin"
     start = time.time()
     try:
         with urllib.request.urlopen(url, timeout=timeout) as resp:

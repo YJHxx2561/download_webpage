@@ -114,7 +114,8 @@ def format_elapsed(s: float) -> str:
 
 
 def build_url(base: str, name: str) -> str:
-    return f"{base.rstrip('/')}/files/{name}"
+    # CLI 使用友好名 (如 25MB), 实际文件带 .bin 扩展名以命中 CDN 缓存
+    return f"{base.rstrip('/')}/files/{name}.bin"
 
 
 # ----------------------- 节流下载核心 -----------------------

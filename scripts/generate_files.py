@@ -5,6 +5,8 @@
 用于在 files/ 目录下生成从 1KB 到 25MB 不同大小的测试文件，
 供静态网站提供下载，用于流量测试 / 网速测试 / CDN 测速。
 
+每个规格生成两份: 无扩展名文件 (兼容旧直链) 与 .bin 副本 (网页默认, 命中 CDN 缓存)。
+
 用法:
     python scripts/generate_files.py           # 生成默认大小的文件
     python scripts/generate_files.py --clean   # 清空 files/ 目录后重新生成
@@ -31,6 +33,10 @@ DEFAULT_SIZES = [
     ("25MB",  25 * 1024 * 1024),
 ]
 
+# 额外为每个规格生成带 .bin 扩展名的副本:
+# 网页默认使用 .bin 路径, 让 Cloudflare 默认缓存规则命中; 无扩展名文件保留以兼容旧直链
+BIN_SUFFIX = ".bin"
+
 # files 目录 (相对于本脚本所在 scripts/ 的上一级)
 FILES_DIR = Path(__file__).resolve().parent.parent / "files"
 
@@ -54,16 +60,6 @@ def generate_random_content(size: int) -> bytes:
         return random.randbytes(size)
     # 回退方案: 使用 os.urandom
     return os.urandom(size)
-
-
-def generate_file(name: str, size: int) -> Path:
-    """生成单个测试文件并返回其路径。"""
-    FILES_DIR.mkdir(parents=True, exist_ok=True)
-    file_path = FILES_DIR / name
-    content = generate_random_content(size)
-    with open(file_path, "wb") as f:
-        f.write(content)
-    return file_path
 
 
 def clean_files_dir():
@@ -93,13 +89,19 @@ def main():
 
     total_size = 0
     for name, size in DEFAULT_SIZES:
-        path = generate_file(name, size)
-        actual_size = path.stat().st_size
-        total_size += actual_size
-        print(f"  生成: {name:<10} 实际大小: {human_readable(actual_size):>10}")
+        # 同一份随机内容写两份: 无扩展名 (兼容旧直链) 与 .bin (命中 CDN 缓存)
+        content = generate_random_content(size)
+        FILES_DIR.mkdir(parents=True, exist_ok=True)
+        for filename in (name, name + BIN_SUFFIX):
+            file_path = FILES_DIR / filename
+            with open(file_path, "wb") as f:
+                f.write(content)
+            actual_size = file_path.stat().st_size
+            total_size += actual_size
+            print(f"  生成: {filename:<12} 实际大小: {human_readable(actual_size):>10}")
 
     print("-" * 50)
-    print(f"共生成 {len(DEFAULT_SIZES)} 个文件, 总计 {human_readable(total_size)}")
+    print(f"共生成 {len(DEFAULT_SIZES) * 2} 个文件 (原文件 + .bin 副本), 总计 {human_readable(total_size)}")
     print("完成!")
 
 

@@ -215,7 +215,8 @@ human_elapsed() {
 # ---------- 下载一次 ----------
 download_once() {
     local name="$1" limit_opt="$2" out_opt="$3"
-    local full_url="${URL%/}/files/$name"
+    # CLI 使用友好名 (如 25MB), 实际文件带 .bin 扩展名以命中 CDN 缓存
+    local full_url="${URL%/}/files/$name.bin"
     echo -n "    ↓ $name ... "
     local st t0 t1 dt size avg
     t0=$(date +%s.%N)

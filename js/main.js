@@ -26,7 +26,8 @@ function formatSize(bytes) {
 function getFileUrl(name) {
     // 真实页面位于 /dl/, 测试文件位于根 /files/, 使用相对路径 ../files/
     // 适配任意部署域名 (含子路径, 如 GitHub Pages 项目页)
-    return `../files/${name}`;
+    // 文件名带 .bin 扩展名, 让 Cloudflare 默认缓存规则命中
+    return `../files/${name}.bin`;
 }
 
 /** 显示 toast 提示 */
@@ -95,7 +96,7 @@ function renderFileList() {
         const dlBtn = document.createElement("a");
         dlBtn.className = "btn btn-primary btn-sm";
         dlBtn.href = getFileUrl(file.name);
-        dlBtn.setAttribute("download", file.name);
+        dlBtn.setAttribute("download", file.name + ".bin");
         dlBtn.textContent = "下载";
 
         // 复制链接按钮
@@ -135,7 +136,7 @@ async function downloadAll() {
         showToast(`正在下载 ${file.name}...`);
         const a = document.createElement("a");
         a.href = getFileUrl(file.name);
-        a.download = file.name;
+        a.download = file.name + ".bin";
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);

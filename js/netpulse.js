@@ -8,16 +8,16 @@
 
     // 预设资源的大致大小 (MB), 用于 no-cors 模式的流量估算
     const PRESET_MB = {
-        "files/1KB": 0.001,
-        "files/10KB": 0.01,
-        "files/100KB": 0.1,
-        "files/512KB": 0.5,
-        "files/1MB": 1,
-        "files/5MB": 5,
-        "files/10MB": 10,
-        "files/15MB": 15,
-        "files/20MB": 20,
-        "files/25MB": 25,
+        "files/1KB.bin": 0.001,
+        "files/10KB.bin": 0.01,
+        "files/100KB.bin": 0.1,
+        "files/512KB.bin": 0.5,
+        "files/1MB.bin": 1,
+        "files/5MB.bin": 5,
+        "files/10MB.bin": 10,
+        "files/15MB.bin": 15,
+        "files/20MB.bin": 20,
+        "files/25MB.bin": 25,
         "https://speed.cloudflare.com/__down?bytes=10485760": 10,
         "https://cdn.jsdelivr.net/npm/vue@3.5.13/dist/vue.global.prod.js": 0.15,
         "https://unpkg.com/react@18.3.1/umd/react.production.min.js": 0.01,
@@ -163,7 +163,13 @@
 
     function cacheBusted(url) {
         const u = new URL(url.href);
-        // 随机参数绕过 CDN / 浏览器缓存, 确保每次都是真实传输
+        // 本站 /files/*.bin 使用稳定 URL, 让 Cloudflare 边缘缓存命中, 下载更快
+        // (文件带 .bin 扩展名, 属于 CF 默认缓存扩展名, 已在 _headers 设置 s-maxage)
+        const isLocalFile = u.origin === window.location.origin
+            && u.pathname.includes("/files/")
+            && u.pathname.endsWith(".bin");
+        if (isLocalFile) return u.href;
+        // 外部测速节点仍加随机参数绕过缓存, 确保消耗真实流量
         u.searchParams.set("_np", Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 9));
         return u.toString();
     }
@@ -187,7 +193,7 @@
                 if (saved[id] !== undefined && saved[id] !== null && els[id]) els[id].value = saved[id];
             });
         if (typeof saved.wakeLock === "boolean") els.wakeLock.checked = saved.wakeLock;
-        if (!els.preset.value) els.preset.value = "files/25MB";
+        if (!els.preset.value) els.preset.value = "files/25MB.bin";
         els.threadsValue.textContent = els.threads.value;
         syncModeFields();
         updatePreview();

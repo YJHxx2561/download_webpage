@@ -119,7 +119,8 @@ function HumanElapsed([double]$s) {
 }
 
 function BuildUrl([string]$base, [string]$name) {
-    return ($base.TrimEnd('/') + '/files/' + $name)
+    # CLI 使用友好名 (如 25MB), 实际文件带 .bin 扩展名以命中 CDN 缓存
+    return ($base.TrimEnd('/') + '/files/' + $name + '.bin')
 }
 
 # ---------- jitter generator (factor-based) ----------

@@ -55,17 +55,17 @@ download_webpage/
 │   ├── netpulse.js         # 多线程请求 / 统计 / 图表 / 停止条件 / IP 检测
 │   ├── nodes.js            # 闲云博客 + net.wfso.cn 共 250 个公开测速节点 (静态数据)
 │   └── pwa.js              # Service Worker 注册
-├── files/                  # 测试文件目录 (1KB - 25MB)
-│   ├── 1KB
-│   ├── 10KB
-│   ├── 100KB
-│   ├── 512KB
-│   ├── 1MB
-│   ├── 5MB
-│   ├── 10MB
-│   ├── 15MB
-│   ├── 20MB
-│   └── 25MB
+├── files/                  # 测试文件目录 (1KB - 25MB, 每个规格两份, 共 20 个文件)
+│   ├── 1KB / 1KB.bin       #   无扩展名: 兼容旧直链; .bin: 网页默认, 命中 CDN 缓存
+│   ├── 10KB / 10KB.bin
+│   ├── 100KB / 100KB.bin
+│   ├── 512KB / 512KB.bin
+│   ├── 1MB / 1MB.bin
+│   ├── 5MB / 5MB.bin
+│   ├── 10MB / 10MB.bin
+│   ├── 15MB / 15MB.bin
+│   ├── 20MB / 20MB.bin
+│   └── 25MB / 25MB.bin
 ├── scripts/
 │   ├── generate_files.py   # 生成不同大小测试文件
 │   └── download_test.py    # 批量循环下载脚本
@@ -82,18 +82,20 @@ download_webpage/
 
 ## 📦 可用文件
 
+> **双份兼容**: 每个规格同时提供无扩展名文件 (`/files/25MB`,兼容原有直链与脚本) 和 `.bin` 副本 (`/files/25MB.bin`,网页与 CLI 默认使用,可命中 Cloudflare 默认缓存规则)。两者内容一致。生成脚本会同时生成两份。
+
 | 文件名 | 大小 | 字节数 |
 |--------|------|--------|
-| 1KB | 1 KB | 1,024 |
-| 10KB | 10 KB | 10,240 |
-| 100KB | 100 KB | 102,400 |
-| 512KB | 512 KB | 524,288 |
-| 1MB | 1 MB | 1,048,576 |
-| 5MB | 5 MB | 5,242,880 |
-| 10MB | 10 MB | 10,485,760 |
-| 15MB | 15 MB | 15,728,640 |
-| 20MB | 20 MB | 20,971,520 |
-| 25MB | 25 MB | 26,214,400 |
+| 1KB / 1KB.bin | 1 KB | 1,024 |
+| 10KB / 10KB.bin | 10 KB | 10,240 |
+| 100KB / 100KB.bin | 100 KB | 102,400 |
+| 512KB / 512KB.bin | 512 KB | 524,288 |
+| 1MB / 1MB.bin | 1 MB | 1,048,576 |
+| 5MB / 5MB.bin | 5 MB | 5,242,880 |
+| 10MB / 10MB.bin | 10 MB | 10,485,760 |
+| 15MB / 15MB.bin | 15 MB | 15,728,640 |
+| 20MB / 20MB.bin | 20 MB | 20,971,520 |
+| 25MB / 25MB.bin | 25 MB | 26,214,400 |
 
 文件内容为 **随机字节**,不可压缩,能真实反映下载带宽。
 
@@ -106,7 +108,7 @@ download_webpage/
 `files/` 目录下的文件已随仓库提交,无需重新生成。如需重新生成:
 
 ```bash
-# 生成默认大小的文件 (覆盖现有)
+# 生成默认大小的文件 (每个规格生成无扩展名 + .bin 两份, 覆盖现有)
 python scripts/generate_files.py
 
 # 先清空 files/ 再生成
@@ -275,7 +277,7 @@ bash scripts/download_traffic.sh https://your-site.example.com range 1M 5M --loo
 
 打开 `https://<你的域名>/`,无需脚本即可在浏览器端消耗流量:
 
-1. 选择目标文件: 默认使用本站 `/files/25MB`,另内置来自 `https://lolicp.com/api/wasted_traffic_plus/` 与 `https://net.wfso.cn/` 的公开测速节点,**合并去重后共 250 个、37 个厂商分组**;已全量重新探测 CORS(189 个支持 / 61 个不支持),在选项中标注 `[CORS]` / `[需no-cors]`,也可填写自定义直链
+1. 选择目标文件: 默认使用本站 `/files/25MB.bin`,另内置来自 `https://lolicp.com/api/wasted_traffic_plus/` 与 `https://net.wfso.cn/` 的公开测速节点,**合并去重后共 250 个、37 个厂商分组**;已全量重新探测 CORS(189 个支持 / 61 个不支持),在选项中标注 `[CORS]` / `[需no-cors]`,也可填写自定义直链
 2. 设置并发线程 (1-32)、停止条件 (流量上限 / 时长 / 请求次数,任一先到即停)
 3. 点击「开始消耗」,页面会反复请求目标文件并实时统计总流量、速度、请求次数与延迟
 4. 请求自动附加随机参数绕过缓存; 可选开启防息屏,点击总流量卡片可快速设置上限
@@ -314,7 +316,7 @@ bash scripts/download_traffic.sh https://your-site.example.com range 1M 5M --loo
 4. **Branch** 选择 `main` 分支, 文件夹选 `/ (root)`
 5. 点击 **Save**,等待几分钟即可访问 `https://<用户名>.github.io/<仓库名>/`
 
-> 仓库已包含 `.nojekyll` 文件,会禁用 Jekyll 处理,确保二进制文件 (如 `files/25MB`) 与无扩展名文件按原样提供。
+> 仓库已包含 `.nojekyll` 文件,会禁用 Jekyll 处理,确保二进制文件 (如 `files/25MB.bin`) 按原样提供。
 >
 > 访问真实下载页: `https://<用户名>.github.io/<仓库名>/dl/`
 
@@ -374,6 +376,8 @@ wrangler pages deploy . --project-name=download-webpage
 ## 📝 技术说明
 
 - 文件内容使用 `os.urandom` / `random.randbytes` 生成,为**随机字节**,CDN 无法压缩,测试结果真实
+- 测试文件双份共存: 无扩展名文件 (`/files/25MB`) 兼容旧直链,`.bin` 副本 (`/files/25MB.bin`) 供网页与 CLI 默认使用。Cloudflare 默认只缓存白名单扩展名,`.bin` 命中缓存规则;无扩展名文件仍保留供旧配置使用。`_headers` / `edgeone.json` 的 `/files/*` 同时设置 `max-age`(浏览器)与 `s-maxage`(CDN 边缘)各 1 天
+- NetPulse 对本站 `/files/*.bin` 使用稳定 URL(不加随机参数)以命中缓存;外部测速节点仍加随机参数确保消耗真实流量
 - 主页资源使用根目录相对路径 (`files/`、`css/`、`js/`),下载页使用 `../files/`,均适配任意部署域名 (含 GitHub Pages 子路径)
 - 主题默认跟随系统,首屏由 `<head>` 内联脚本同步设置以避免闪烁;仅当用户手动切换后才写入 `localStorage` 并固定偏好
 - 移动端已修正导航按钮文字与背景的对比度,按钮在明暗主题下均清晰可读
