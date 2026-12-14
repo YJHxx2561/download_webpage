@@ -5,6 +5,10 @@ name = "download-webpage"
 compatibility_date = "2024-09-01"
 pages_build_output_dir = "."
 
+# 跨域 (CORS) 由站点根目录的 _headers 统一配置, 纯静态响应头, 不依赖任何 Function:
+#   /* -> Access-Control-Allow-Origin: *
+# 该 _headers 同时被 Cloudflare Pages 与 Workers 静态资源读取。
+
 # 部署命令:
 #   npx wrangler pages deploy . --project-name=download-webpage
 #

@@ -150,11 +150,16 @@ async function downloadAll() {
 // ===== 主题切换 =====
 
 function initTheme() {
-    const saved = localStorage.getItem("theme");
-    if (saved === "light" || saved === "dark") {
-        document.documentElement.setAttribute("data-theme", saved);
-    }
-    // 默认 dark (已在 html 标签上设置 data-theme="dark")
+    // 未手动设置时跟随系统主题; 系统主题变化后自动同步
+    const media = window.matchMedia("(prefers-color-scheme: light)");
+    const onSystemChange = (event) => {
+        const saved = localStorage.getItem("theme");
+        if (saved === "light" || saved === "dark") return;
+        document.documentElement.setAttribute("data-theme", event.matches ? "light" : "dark");
+    };
+    if (media.addEventListener) media.addEventListener("change", onSystemChange);
+    else if (media.addListener) media.addListener(onSystemChange);
+
     const toggle = document.getElementById("themeToggle");
     toggle.addEventListener("click", () => {
         const current = document.documentElement.getAttribute("data-theme") || "dark";

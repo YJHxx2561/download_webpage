@@ -1,5 +1,13 @@
-# Cloudflare Pages _headers 配置
+# Cloudflare Pages / Workers 静态资源 _headers 配置
 # 文档: https://developers.cloudflare.com/pages/configuration/headers/
+#       https://developers.cloudflare.com/workers/static-assets/headers/
+
+# 全站开放跨域读取 (CORS), 供 /netpulse 及其他站点通过 fetch 请求本站文件
+# 只写一条通配规则, 避免在不同规则中重复设置 ACAO 导致值被拼接成 "*, *"
+/*
+  Access-Control-Allow-Origin: *
+  Access-Control-Allow-Methods: GET, HEAD, OPTIONS
+  Access-Control-Allow-Headers: *
 
 # /files/* 下的测试文件: 设置较长的浏览器缓存, 并标记为可缓存
 /files/*
@@ -9,4 +17,13 @@
 /css/*
   Cache-Control: public, max-age=604800
 /js/*
+  Cache-Control: public, max-age=604800
+
+# PWA: 应用外壳与图标
+/manifest.json
+  Cache-Control: no-cache
+  Content-Type: application/manifest+json
+/sw.js
+  Cache-Control: no-cache
+/icons/*
   Cache-Control: public, max-age=604800

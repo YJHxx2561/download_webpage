@@ -6,6 +6,18 @@
     <meta name="robots" content="noindex, nofollow">
     <title>Download Test</title>
     <meta name="description" content="文件下载测试">
+    <script>
+        // 首屏即应用主题偏好; 未手动设置时跟随系统, 避免浅/深主题闪烁
+        (function () {
+            try {
+                var saved = localStorage.getItem("theme");
+                var theme = saved === "light" || saved === "dark"
+                    ? saved
+                    : (window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+                document.documentElement.setAttribute("data-theme", theme);
+            } catch (e) { /* 隐私模式下忽略存储异常 */ }
+        })();
+    </script>
     <link rel="stylesheet" href="../css/style.css">
 </head>
 <body>

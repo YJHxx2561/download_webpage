@@ -2,27 +2,32 @@
 
 一个静态网页项目,提供从 **1KB 到 25MB** 不同大小的文件下载,用于 **网速测试 / CDN 测速 / 下载测试**。
 
-主体为纯静态网页 (HTML + CSS + JS,无构建步骤),配套 Python 脚本用于生成测试文件与批量循环下载。支持直接部署到 **Cloudflare Pages**、**EdgeOne**、**GitHub Pages**(三平台均无需构建命令,直接上传即可)。
+主体为纯静态网页 (HTML + CSS + JS,无构建步骤),配套 Python 脚本用于生成测试文件与批量循环下载,**根路径 `/` 即为 NetPulse 浏览器端流量消耗面板**(带出口 IP / 连通性检测)。支持直接部署到 **Cloudflare Workers / Pages**、**EdgeOne**、**GitHub Pages**(均无需构建命令,直接上传即可)。站点已开启全站 CORS 响应头,可被跨源 fetch 访问。
 
 ---
 
 ## 🔒 伪装设计
 
-- **根路径 `/`** 伪装为 nginx 默认欢迎页 (`index.html`),并附带 `50x.html` 错误页,看起来像一台刚装好 nginx 的服务器
-- **真实下载页隐藏在 `/dl/` 路径下** (`dl/index.html`),且已设置 `<meta name="robots" content="noindex, nofollow">` 防止搜索引擎收录
-- 页面文案不出现任何敏感字眼
+- **根路径 `/`** 为 NetPulse 流量消耗主页 (`index.html`),页面顶部有按钮可跳转到 `/dl/`
+- **下载页位于 `/dl/`** (`dl/index.html`),已设置 `<meta name="robots" content="noindex, nofollow">` 防止搜索引擎收录
+- `/netpulse/` 保留为**兼容跳转页**,会自动回到根目录;主页同样设置 `noindex, nofollow`
+- 仍附带 `50x.html` 错误页,页面文案不出现敏感字眼
 
-> 如需更换隐藏路径,直接重命名 `dl/` 文件夹即可 (内部均为相对路径 `../files/`、`../css/`、`../js/`,无需改动代码)。
+> 如需更换下载页路径,直接重命名 `dl/` 文件夹并修改主页按钮链接即可 (内部均为相对路径 `../files/`、`../css/`、`../js/`)。
 
 ---
 
 ## ✨ 特性
 
 - 📦 提供 10 种标准大小文件 (1KB ~ 25MB),内容为随机字节不可压缩
-- 🌙 默认暗黑模式,支持明暗主题切换 (记忆偏好)
+- 🌙 主题默认跟随系统 (`prefers-color-scheme`),右上角可手动切换并记住偏好;手动设置后不再随系统变化
 - 📱 移动端响应式适配,文件逐行居中显示
 - 📋 每个文件提供「下载」与「复制直链」按钮
 - ⚡ 纯静态,无需构建,直接上传即用
+- 🌐 全站 CORS: `Access-Control-Allow-Origin: *`,支持跨源 fetch
+- 🩸 根路径流量消耗面板: 多线程反复请求、实时速率图表、流量/时长/次数停止条件、防息屏
+- 🌍 底部出口地址检测: 国内/国外 IPv4、IPv6,以及百度 / Cloudflare 连通性延迟
+- 📲 PWA 支持: 可安装到桌面 / 主屏幕,应用外壳离线可用,不影响跨域测速
 - 🐍 配套 Python 脚本: 生成文件 / 批量循环下载
 
 ---
@@ -31,14 +36,25 @@
 
 ```
 download_webpage/
-├── index.html              # [伪装] nginx 默认欢迎页 (根路径)
-├── 50x.html                # [伪装] nginx 错误页
-├── dl/                     # [隐藏] 真实下载面板
+├── index.html              # [主页] NetPulse 流量消耗面板 (根路径)
+├── 50x.html                # nginx 错误页
+├── manifest.json           # PWA 清单
+├── sw.js                   # PWA Service Worker (仅缓存应用外壳)
+├── icons/                  # PWA 图标 (192 / 512)
+│   ├── icon-192.png
+│   └── icon-512.png
+├── dl/                     # 下载面板
 │   └── index.html          #   访问 /dl/ 打开
+├── netpulse/               # 兼容跳转页 (自动回到根目录)
+│   └── index.html
 ├── css/
-│   └── style.css           # 暗黑模式样式 (含移动端适配)
+│   ├── style.css           # 明暗主题样式 (含移动端适配)
+│   └── netpulse.css        # NetPulse 专用样式 + IP 检测卡片
 ├── js/
-│   └── main.js             # 文件列表渲染 / 主题切换 / 复制链接
+│   ├── main.js             # /dl/ 文件列表渲染 / 主题切换 / 复制链接
+│   ├── netpulse.js         # 多线程请求 / 统计 / 图表 / 停止条件 / IP 检测
+│   ├── nodes.js            # 闲云博客 + net.wfso.cn 共 250 个公开测速节点 (静态数据)
+│   └── pwa.js              # Service Worker 注册
 ├── files/                  # 测试文件目录 (1KB - 25MB)
 │   ├── 1KB
 │   ├── 10KB
@@ -105,8 +121,9 @@ python scripts/generate_files.py --clean
 # Python 3
 python -m http.server 8000
 
-# 根路径 (伪装页): http://localhost:8000/
-# 真实下载页:       http://localhost:8000/dl/
+# NetPulse 主页:    http://localhost:8000/
+# 下载页:           http://localhost:8000/dl/
+# 兼容跳转:         http://localhost:8000/netpulse/
 ```
 
 ### 3. 批量循环下载 (Python 脚本)
@@ -124,7 +141,7 @@ python scripts/download_test.py https://your-site.example.com --loop 10
 python scripts/download_test.py https://your-site.example.com --file 25MB --loop 5
 ```
 
-> 注意: 文件位于根 `/files/`,脚本会从 `<URL>/files/<文件名>` 下载,与伪装页无关。
+> 注意: 文件位于根 `/files/`,脚本会从 `<URL>/files/<文件名>` 下载,与主页无关。
 
 脚本会输出每次下载的大小、耗时、速度,以及最终汇总。
 
@@ -254,6 +271,33 @@ bash scripts/download_traffic.sh https://your-site.example.com range 1M 5M --loo
 所有脚本默认**不落盘** (写内存流或 `/dev/null` / `NUL`),不占磁盘。
 指定 `--save-dir` (`-SaveDir`) 才真正写入文件。
 
+### 5. 浏览器流量消耗面板 (主页 `/`)
+
+打开 `https://<你的域名>/`,无需脚本即可在浏览器端消耗流量:
+
+1. 选择目标文件: 默认使用本站 `/files/25MB`,另内置来自 `https://lolicp.com/api/wasted_traffic_plus/` 与 `https://net.wfso.cn/` 的公开测速节点,**合并去重后共 250 个、37 个厂商分组**;已全量重新探测 CORS(189 个支持 / 61 个不支持),在选项中标注 `[CORS]` / `[需no-cors]`,也可填写自定义直链
+2. 设置并发线程 (1-32)、停止条件 (流量上限 / 时长 / 请求次数,任一先到即停)
+3. 点击「开始消耗」,页面会反复请求目标文件并实时统计总流量、速度、请求次数与延迟
+4. 请求自动附加随机参数绕过缓存; 可选开启防息屏,点击总流量卡片可快速设置上限
+5. 页面底部为出口地址窗口: 国内 / 国外 IPv4、IPv6 (`v4.ipgg.cn` / `v6.ipgg.cn` / `v4.wuxie.de` / `v6.wuxie.de`),以及百度 / Cloudflare 连通性延迟; 回到前台自动刷新,也可点「刷新」手动触发
+
+**请求模式说明:**
+
+- `CORS` (默认): 可读取实际下载字节数,统计准确。本站文件已开启 `Access-Control-Allow-Origin`,外部资源需自行确认支持 CORS
+- `no-cors`: 适用于任意链接,浏览器仍会传输响应体,但 JS 无法读取大小,流量按「预计大小」估算
+
+该页面 100% 由浏览器端 JavaScript 实现,**不产生任何服务端函数 (Function) 调用**,也不写磁盘。
+
+### 6. PWA (安装到桌面)
+
+在 **HTTPS** 环境 (或 `localhost`) 下访问主页,浏览器会自动注册 Service Worker:
+
+- 桌面 Chrome / Edge 地址栏出现安装图标; 手机浏览器菜单选择「安装应用 / 添加到主屏幕」
+- 应用外壳 (HTML / CSS / JS / 图标) 可离线打开
+- Service Worker **不拦截跨域测速请求、不缓存 `/files/` 大文件**,流量统计与正常浏览完全一致
+- 更新前端文件后,发布时把 `sw.js` 中的 `CACHE_VERSION` 递增 (如 `v1` → `v2`),即可刷新离线缓存
+- `_headers` / `edgeone.json` 已为 `sw.js`、`manifest.json` 设置 `no-cache`,为图标设置长缓存
+
 ---
 
 ## 🚀 部署指南
@@ -299,7 +343,7 @@ wrangler login
 wrangler pages deploy . --project-name=download-webpage
 ```
 
-`_headers` 文件会自动为 `/files/*` 设置缓存头。
+`_headers` 文件会为全站设置 CORS 头 (`Access-Control-Allow-Origin: *`),并为 `/files/*` 设置缓存头。Cloudflare Workers 静态资源同样读取该文件,无需 Worker 代码。
 
 ### 方式三: EdgeOne Pages (直接上传)
 
@@ -311,7 +355,9 @@ wrangler pages deploy . --project-name=download-webpage
    - **输出目录**: `.`
 5. 点击部署
 
-`edgeone.json` 中已配置 `/files/*` 的缓存头,且 `buildCommand` 为空。
+`edgeone.json` 中已配置全站 CORS 头与 `/files/*` 的缓存头,且 `buildCommand` 为空。
+
+> GitHub Pages 不支持自定义响应头,但主页选择「本站」文件时为同源请求,不依赖 CORS 头即可正常工作。
 
 ---
 
@@ -321,15 +367,22 @@ wrangler pages deploy . --project-name=download-webpage
 - **CDN 测速**: 部署到多地 CDN,对比下载速度
 - **下载组件调试**: 前端测试下载进度、断点续传等功能
 - **网络抖动观察**: 下载大文件时观察速度波动
+- **流量套餐测试**: 主页多线程消耗定向/通用流量,验证套餐稳定性与限速策略
 
 ---
 
 ## 📝 技术说明
 
 - 文件内容使用 `os.urandom` / `random.randbytes` 生成,为**随机字节**,CDN 无法压缩,测试结果真实
-- 真实下载页使用相对路径 (`../files/`),适配任意部署域名 (含 GitHub Pages 子路径)
-- 主题偏好存储于 `localStorage`,下次访问自动应用
-- 真实页 `/dl/` 已加 `noindex,nofollow`,不会被搜索引擎收录
+- 主页资源使用根目录相对路径 (`files/`、`css/`、`js/`),下载页使用 `../files/`,均适配任意部署域名 (含 GitHub Pages 子路径)
+- 主题默认跟随系统,首屏由 `<head>` 内联脚本同步设置以避免闪烁;仅当用户手动切换后才写入 `localStorage` 并固定偏好
+- 移动端已修正导航按钮文字与背景的对比度,按钮在明暗主题下均清晰可读
+- 主页与 `/dl/` 均已加 `noindex,nofollow`,不会被搜索引擎收录
+- CORS 头只在 `_headers` / `edgeone.json` 中各写一条通配规则,避免多规则拼接导致 `Access-Control-Allow-Origin` 值非法
+- `/netpulse/` 仅保留兼容跳转页 (`meta refresh` + `location.replace`),旧链接不会 404;所有平台静态托管直接可用,无需重写规则或函数
+- 出口 IP 检测使用公共纯文本接口,连通性通过 `no-cors` 请求计时,不在服务端产生任何请求
+- Service Worker 以 `self.registration.scope` 为基准构造路径,兼容 GitHub Pages 子路径部署
+- 移动端已修复 `.field { display:flex }` 覆盖 `hidden` 的问题; 表单控件、按钮与提示文案均做了窄屏适配
 
 ---
 

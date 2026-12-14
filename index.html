@@ -1,25 +1,240 @@
 <!DOCTYPE html>
-<html>
+<html lang="zh-CN" data-theme="dark">
 <head>
-<title>Welcome to nginx!</title>
-<style>
-    body {
-        width: 35em;
-        margin: 0 auto;
-        font-family: Tahoma, Verdana, Arial, sans-serif;
-    }
-</style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>NetPulse · 流量消耗器</title>
+    <meta name="description" content="纯静态多线程流量消耗测试,反复请求文件并实时统计">
+    <meta name="theme-color" content="#0d1117">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="icons/icon-192.png">
+    <script>
+        // 首屏即应用主题偏好; 未手动设置时跟随系统, 避免浅/深主题闪烁
+        (function () {
+            try {
+                var saved = localStorage.getItem("theme");
+                var theme = saved === "light" || saved === "dark"
+                    ? saved
+                    : (window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+                document.documentElement.setAttribute("data-theme", theme);
+            } catch (e) { /* 隐私模式下忽略存储异常 */ }
+        })();
+    </script>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/netpulse.css">
 </head>
 <body>
-<h1>Welcome to nginx!</h1>
-<p>If you see this page, the nginx web server is successfully installed and
-working. Further configuration is required.</p>
+    <header class="header">
+        <div class="container">
+            <h1 class="title">NetPulse <span class="title-badge">纯静态</span></h1>
+            <p class="subtitle">多线程流量消耗 · 实时统计 · 纯静态</p>
+            <button id="themeToggle" class="theme-toggle" aria-label="切换主题" title="切换明暗主题">
+                <span class="theme-icon-dark">🌙</span>
+                <span class="theme-icon-light">☀️</span>
+            </button>
+        </div>
+    </header>
 
-<p>For online documentation and support please refer to
-<a href="http://nginx.org/">nginx.org</a>.<br/>
-Commercial support is available at
-<a href="http://nginx.com/">nginx.com</a>.</p>
+    <main class="main container">
+        <nav class="np-nav">
+            <a class="btn btn-secondary btn-sm" href="dl/">打开 /dl 下载测试 →</a>
+            <span class="np-nav-path">首页</span>
+        </nav>
 
-<p><em>Thank you for using nginx.</em></p>
+        <!-- 测试设置 -->
+        <section class="card">
+            <h2 class="section-title">测试设置</h2>
+
+            <div class="field">
+                <label for="preset">目标文件</label>
+                <select id="preset">
+                    <option value="files/1KB">本站 · 1KB</option>
+                    <option value="files/10KB">本站 · 10KB</option>
+                    <option value="files/100KB">本站 · 100KB</option>
+                    <option value="files/512KB">本站 · 512KB</option>
+                    <option value="files/1MB">本站 · 1MB</option>
+                    <option value="files/5MB">本站 · 5MB</option>
+                    <option value="files/10MB">本站 · 10MB</option>
+                    <option value="files/15MB">本站 · 15MB</option>
+                    <option value="files/20MB">本站 · 20MB</option>
+                    <option value="files/25MB" selected>本站 · 25MB（推荐）</option>
+                    <option value="https://speed.cloudflare.com/__down?bytes=10485760">公开 · Cloudflare 10MB [CORS]</option>
+                    <option value="https://cdn.jsdelivr.net/npm/vue@3.5.13/dist/vue.global.prod.js">公开 · jsDelivr Vue [CORS]</option>
+                    <option value="https://unpkg.com/react@18.3.1/umd/react.production.min.js">公开 · unpkg React [CORS]</option>
+                    <option value="custom">自定义链接…</option>
+                </select>
+                <input type="url" id="customUrl" placeholder="https://example.com/path/to/file.bin" autocomplete="off" spellcheck="false" hidden>
+                <p class="field-hint">实际请求：<span id="targetPreview" class="mono">-</span></p>
+                <p class="field-hint">另内置闲云 / wfso 公开节点 250 个：标注 <code>[CORS]</code> 统计准确，<code>[需no-cors]</code> 请切换请求模式。</p>
+            </div>
+
+            <div class="grid-2">
+                <div class="field">
+                    <label for="threads">并发线程</label>
+                    <div class="range-row">
+                        <input type="range" id="threads" min="1" max="32" step="1" value="8">
+                        <output id="threadsValue" for="threads">8</output>
+                    </div>
+                </div>
+                <div class="field">
+                    <label for="mode">请求模式</label>
+                    <select id="mode">
+                        <option value="cors">CORS（统计准确，推荐）</option>
+                        <option value="nocors">no-cors（任意链接，流量估算）</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="field" id="expectedField" hidden>
+                <label for="expectedMB">no-cors 模式下每次请求的预计大小（MB）</label>
+                <input type="number" id="expectedMB" min="0.1" step="0.1" value="10" inputmode="decimal">
+                <p class="field-hint warn-hint">该模式无法读取响应体,流量按此值估算；页面会自动加缓存绕过参数并稍作等待,让传输完成。</p>
+            </div>
+
+            <div class="grid-3">
+                <div class="field">
+                    <label for="maxBytes">流量上限（MB，0 = 不限）</label>
+                    <input type="number" id="maxBytes" min="0" step="1" value="0" inputmode="numeric">
+                </div>
+                <div class="field">
+                    <label for="maxSeconds">运行时长（秒，0 = 不限）</label>
+                    <input type="number" id="maxSeconds" min="0" step="1" value="0" inputmode="numeric">
+                </div>
+                <div class="field">
+                    <label for="maxRequests">请求次数（0 = 不限）</label>
+                    <input type="number" id="maxRequests" min="0" step="1" value="0" inputmode="numeric">
+                </div>
+            </div>
+            <p class="field-hint">三项停止条件任意一项先达到即自动停止。建议设置流量上限,避免套餐流量意外耗尽。</p>
+
+            <div class="checkbox-field">
+                <label class="checkbox-label">
+                    <input type="checkbox" id="wakeLock">
+                    <span>防息屏（保持屏幕常亮；浏览器需支持且页面在前台）</span>
+                </label>
+            </div>
+
+            <div class="controls">
+                <button id="startBtn" class="btn btn-primary">开始消耗</button>
+                <button id="stopBtn" class="btn btn-secondary" disabled>停止</button>
+                <span id="statusText" class="status-text">就绪</span>
+            </div>
+        </section>
+
+        <!-- 实时统计 -->
+        <section class="card">
+            <h2 class="section-title">实时统计 <span class="section-note">点击总流量卡片可定位流量上限设置</span></h2>
+            <div class="stats-grid" id="statsCard" title="设置流量上限">
+                <div class="stat stat-main">
+                    <span class="stat-label">总流量</span>
+                    <strong id="statBytes" class="stat-value">0 B</strong>
+                    <span id="statLimit" class="stat-sub">未设置上限</span>
+                    <div class="progress"><div id="progressFill" class="progress-fill"></div></div>
+                </div>
+                <div class="stat">
+                    <span class="stat-label">实时速度</span>
+                    <strong id="statSpeed" class="stat-value small">0 B/s</strong>
+                    <span id="statSpeedSub" class="stat-sub">0 Mbps</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-label">请求次数</span>
+                    <strong id="statRequests" class="stat-value small">0</strong>
+                    <span id="statErrors" class="stat-sub">失败 0</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-label">运行时长</span>
+                    <strong id="statDuration" class="stat-value small">00:00</strong>
+                    <span class="stat-sub">累计</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-label">平均速度</span>
+                    <strong id="statAvg" class="stat-value small">0 B/s</strong>
+                    <span class="stat-sub">总流量 / 时长</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-label">延迟</span>
+                    <strong id="statLatency" class="stat-value small">-</strong>
+                    <span class="stat-sub">最近请求均值</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-label">带宽</span>
+                    <strong id="statBandwidth" class="stat-value small">-</strong>
+                    <span class="stat-sub">浏览器估计值</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- 实时速率图表 -->
+        <section class="card chart-card">
+            <div class="chart-head">
+                <h2 class="section-title">实时速率</h2>
+                <span id="chartHint" class="chart-hint">最近 60 秒 · 峰值 0</span>
+            </div>
+            <canvas id="speedChart" aria-label="实时速率图表"></canvas>
+        </section>
+
+        <!-- 出口地址与连通性 -->
+        <section class="card ip-card">
+            <div class="chart-head">
+                <h2 class="section-title">出口地址与连通性</h2>
+                <button id="ipRefresh" class="btn btn-secondary btn-sm">刷新</button>
+            </div>
+            <div class="ip-grid">
+                <div class="ip-item">
+                    <span class="stat-label">国内 IPv4</span>
+                    <strong id="ipCn4" class="ip-value">检测中…</strong>
+                </div>
+                <div class="ip-item">
+                    <span class="stat-label">国内 IPv6</span>
+                    <strong id="ipCn6" class="ip-value">检测中…</strong>
+                </div>
+                <div class="ip-item">
+                    <span class="stat-label">国外 IPv4</span>
+                    <strong id="ipG4" class="ip-value">检测中…</strong>
+                </div>
+                <div class="ip-item">
+                    <span class="stat-label">国外 IPv6</span>
+                    <strong id="ipG6" class="ip-value">检测中…</strong>
+                </div>
+                <div class="ip-item">
+                    <span class="stat-label">百度连通性</span>
+                    <strong id="pingBaidu" class="ip-value">检测中…</strong>
+                </div>
+                <div class="ip-item">
+                    <span class="stat-label">Cloudflare 连通性</span>
+                    <strong id="pingCf" class="ip-value">检测中…</strong>
+                </div>
+            </div>
+            <p class="field-hint">纯前端请求公共接口；页面重新回到前台时自动刷新。无 IPv6 或接口不可用时显示「无 IPv6 / 不可用」。</p>
+        </section>
+
+        <section class="tips">
+            <h2>使用说明</h2>
+            <ul>
+                <li>选择「本站」文件即可开跑：本站已开启跨域响应头，浏览器可准确读取下载字节数。</li>
+                <li>内置闲云博客与 net.wfso.cn 的公开测速节点共 250 个（按厂商分组）,已逐个重新探测 CORS：189 个支持、61 个不支持；标注可能随目标站点变化。</li>
+                <li>也可填写自己的文件直链；<code>CORS</code> 模式要求目标返回 <code>Access-Control-Allow-Origin</code>,否则统计会失败。</li>
+                <li>任意链接可选 <code>no-cors</code> 模式继续消耗流量，但无法读取响应体，流量为估算值。</li>
+                <li>请求会自动附加随机参数绕过缓存，避免 CDN / 浏览器缓存导致不产生真实流量。</li>
+                <li>手机端挂后台可能被系统清理，请保持页面在前台；可选开启「防息屏」。</li>
+                <li>全部逻辑均由浏览器端 JavaScript 完成，无服务端函数、无数据库、无构建步骤。</li>
+            </ul>
+            <p class="disclaimer">免责声明：本工具仅用于测试自有网络、设备与流量套餐，请遵守运营商及服务商条款，勿用于攻击或滥用。</p>
+        </section>
+    </main>
+
+    <footer class="footer">
+        <div class="container">
+            <p>静态站点 · 支持 Cloudflare Workers / Pages / EdgeOne 部署</p>
+        </div>
+    </footer>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <script src="js/nodes.js"></script>
+    <script src="js/netpulse.js"></script>
+    <script src="js/pwa.js"></script>
 </body>
 </html>
