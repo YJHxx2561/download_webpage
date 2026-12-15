@@ -28,8 +28,10 @@
 
     const IDS = [
         "themeToggle", "preset", "customUrl", "targetPreview", "threads", "threadsValue",
-        "mode", "expectedField", "expectedMB", "maxBytes", "maxSeconds", "maxRequests",
-        "wakeLock", "startBtn", "stopBtn", "statusText", "statsCard", "statBytes",
+        "mode", "expectedMB", "maxBytes", "maxSeconds", "maxRequests",
+        "speedLimit", "speedUnit",
+        "wakeLock", "startBtn", "stopBtn", "statusText", "runState", "statusDot",
+        "statsCard", "trafficCard", "statBytes",
         "statLimit", "progressFill", "statSpeed", "statSpeedSub", "statRequests",
         "statErrors", "statDuration", "statAvg", "statLatency", "statBandwidth",
         "chartHint", "speedChart", "toast",
@@ -54,7 +56,55 @@
         speedEma: 0,
         lastTickTime: 0,
         lastTickBytes: 0,
+        limiter: null,
     };
+
+    /**
+     * 多线程共享的令牌桶限速器。
+     * rate: 字节/秒; 0 或负数表示不限速。
+     */
+    function createLimiter(rateBytes) {
+        if (!Number.isFinite(rateBytes) || rateBytes <= 0) return null;
+        let tokens = rateBytes; // 初始允许 1 秒突发
+        let lastRefill = performance.now();
+        let queue = Promise.resolve();
+        return {
+            rate: rateBytes,
+            async wait(bytes) {
+                if (!(bytes > 0)) return;
+                // 串行化, 保证多线程按序扣减令牌
+                const previous = queue;
+                let release;
+                queue = new Promise((resolve) => { release = resolve; });
+                await previous;
+                try {
+                    const refill = () => {
+                        const now = performance.now();
+                        tokens = Math.min(rateBytes, tokens + ((now - lastRefill) / 1000) * rateBytes);
+                        lastRefill = now;
+                    };
+                    refill();
+                    if (tokens < bytes) {
+                        await sleep(((bytes - tokens) / rateBytes) * 1000);
+                        refill();
+                    }
+                    tokens = Math.max(0, tokens - bytes);
+                } finally {
+                    release();
+                }
+            },
+        };
+    }
+
+    /** 解析速度上限输入为字节/秒 */
+    function parseSpeedLimit() {
+        const value = parseFloat(els.speedLimit.value);
+        if (!Number.isFinite(value) || value <= 0) return 0;
+        const unit = els.speedUnit.value;
+        if (unit === "MB") return value * 1024 * 1024;
+        if (unit === "Mbps") return (value * 1000 * 1000) / 8;
+        return value * 1024; // KB/s
+    }
 
     // ===== 工具函数 =====
 
@@ -178,7 +228,6 @@
 
     function syncModeFields() {
         els.customUrl.hidden = els.preset.value !== "custom";
-        els.expectedField.hidden = els.mode.value !== "nocors";
     }
 
     function loadSettings() {
@@ -188,10 +237,12 @@
         } catch (e) {
             saved = {};
         }
-        ["preset", "customUrl", "threads", "mode", "expectedMB", "maxBytes", "maxSeconds", "maxRequests"]
-            .forEach((id) => {
-                if (saved[id] !== undefined && saved[id] !== null && els[id]) els[id].value = saved[id];
-            });
+        [
+            "preset", "customUrl", "threads", "mode", "expectedMB", "maxBytes",
+            "maxSeconds", "maxRequests", "speedLimit", "speedUnit",
+        ].forEach((id) => {
+            if (saved[id] !== undefined && saved[id] !== null && els[id]) els[id].value = saved[id];
+        });
         if (typeof saved.wakeLock === "boolean") els.wakeLock.checked = saved.wakeLock;
         if (!els.preset.value) els.preset.value = "files/25MB.bin";
         els.threadsValue.textContent = els.threads.value;
@@ -201,8 +252,10 @@
 
     function saveSettings() {
         const data = {};
-        ["preset", "customUrl", "threads", "mode", "expectedMB", "maxBytes", "maxSeconds", "maxRequests"]
-            .forEach((id) => { data[id] = els[id].value; });
+        [
+            "preset", "customUrl", "threads", "mode", "expectedMB", "maxBytes",
+            "maxSeconds", "maxRequests", "speedLimit", "speedUnit",
+        ].forEach((id) => { data[id] = els[id].value; });
         data.wakeLock = els.wakeLock.checked;
         try {
             localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
@@ -375,6 +428,13 @@
 
     // ===== 控制逻辑 =====
 
+    function setRunningState(running) {
+        if (!els.statusDot) return;
+        els.statusDot.classList.toggle("running", running);
+        els.runState.lastChild.textContent = running ? "运行中" : "就绪";
+        els.trafficCard.classList.toggle("stat-active", running);
+    }
+
     function stop(reason) {
         if (!state.running) return true;
         state.running = false;
@@ -387,6 +447,8 @@
             state.timer = null;
         }
         releaseWakeLock();
+        state.limiter = null;
+        setRunningState(false);
         els.startBtn.disabled = false;
         els.stopBtn.disabled = true;
         els.statusText.textContent = reason || "已停止";
@@ -423,6 +485,7 @@
             }
             state.expectedBytes = mb * 1024 * 1024;
         }
+        state.limiter = createLimiter(parseSpeedLimit());
 
         state.bytes = 0;
         state.requests = 0;
@@ -441,7 +504,9 @@
         saveSettings();
         els.startBtn.disabled = true;
         els.stopBtn.disabled = false;
-        els.statusText.textContent = `运行中 · ${threads} 线程 · ${mode}`;
+        const limitText = state.limiter ? ` · 限速 ${formatBytes(state.limiter.rate)}/s` : " · 不限速";
+        els.statusText.textContent = `运行中 · ${threads} 线程 · ${mode}${limitText}`;
+        setRunningState(true);
         state.timer = setInterval(tick, 500);
         renderStats();
         drawChart();
@@ -471,6 +536,7 @@
                         while (true) {
                             const { done, value } = await reader.read();
                             if (done) break;
+                            if (state.limiter) await state.limiter.wait(value.byteLength);
                             state.bytes += value.byteLength;
                             if (checkStop()) {
                                 try { await reader.cancel(); } catch (e) { /* ignore */ }
@@ -479,11 +545,13 @@
                         }
                     } else {
                         const buf = await res.arrayBuffer();
+                        if (state.limiter) await state.limiter.wait(buf.byteLength);
                         state.bytes += buf.byteLength;
                         if (checkStop()) break;
                     }
                 } else {
                     // no-cors: 响应体不可读, 按预计大小估算 (传输本身仍由浏览器完成)
+                    if (state.limiter) await state.limiter.wait(state.expectedBytes);
                     state.bytes += state.expectedBytes;
                 }
 
@@ -609,7 +677,10 @@
             syncModeFields();
             saveSettings();
         });
-        [els.expectedMB, els.maxBytes, els.maxSeconds, els.maxRequests].forEach((input) => {
+        [
+            els.expectedMB, els.maxBytes, els.maxSeconds, els.maxRequests,
+            els.speedLimit, els.speedUnit,
+        ].forEach((input) => {
             input.addEventListener("input", () => {
                 saveSettings();
                 renderStats();

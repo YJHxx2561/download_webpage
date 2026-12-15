@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>NetPulse Upload · 上行流量消耗</title>
+    <meta name="description" content="纯静态多线程上行流量消耗测试,反复 POST 随机数据并实时统计">
+    <meta name="theme-color" content="#0d1117">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="manifest" href="../manifest.json">
+    <link rel="apple-touch-icon" href="../icons/icon-192.png">
+    <script>
+        // 首屏即应用主题偏好; 未手动设置时跟随系统, 避免浅/深主题闪烁
+        (function () {
+            try {
+                var saved = localStorage.getItem("theme");
+                var theme = saved === "light" || saved === "dark"
+                    ? saved
+                    : (window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+                document.documentElement.setAttribute("data-theme", theme);
+            } catch (e) { /* 隐私模式下忽略存储异常 */ }
+        })();
+    </script>
+    <link rel="stylesheet" href="../css/style.css">
+    <link rel="stylesheet" href="../css/netpulse.css">
+</head>
+<body>
+    <header class="header">
+        <div class="container">
+            <h1 class="title">NetPulse Upload <span class="title-badge">上行流量</span></h1>
+            <p class="subtitle">多线程 POST 随机数据 · 实时统计 · 与下行页独立</p>
+            <button id="themeToggle" class="theme-toggle" aria-label="切换主题" title="切换明暗主题">
+                <span class="theme-icon-dark">🌙</span>
+                <span class="theme-icon-light">☀️</span>
+            </button>
+        </div>
+    </header>
+
+    <main class="main container">
+        <nav class="mode-switch">
+            <a href="../">↓ 下行流量</a>
+            <a class="active" href="./">↑ 上传流量</a>
+            <a href="../dl/">下载测试</a>
+            <span class="switch-spacer"></span>
+            <span class="np-nav-path">NetPulse Upload</span>
+        </nav>
+
+        <!-- 测试设置 -->
+        <section class="card">
+            <h2 class="section-title">上传设置</h2>
+
+            <div class="field">
+                <label for="target">上传目标</label>
+                <select id="target">
+                    <option value="https://httpbin.org/post">httpbin · /post [CORS]</option>
+                    <option value="https://postman-echo.com/post">Postman Echo · /post [CORS]</option>
+                    <option value="https://speed.cloudflare.com/__up">Cloudflare Speed · /__up</option>
+                    <option value="custom">自定义地址…</option>
+                </select>
+                <input type="url" id="customUrl" placeholder="https://example.com/upload" autocomplete="off" spellcheck="false" hidden>
+                <p class="field-hint">实际请求：<span id="targetPreview" class="mono">-</span></p>
+                <p class="field-hint">CORS 模式可精确统计已上传字节;无 CORS 的目标请用 no-cors 模式(按数据块大小估算)。</p>
+            </div>
+
+            <div class="field-group-title">运行参数</div>
+            <div class="grid-2">
+                <div class="field">
+                    <label for="threads">并发线程</label>
+                    <div class="range-row">
+                        <input type="range" id="threads" min="1" max="16" step="1" value="4">
+                        <output id="threadsValue" for="threads">4</output>
+                    </div>
+                </div>
+                <div class="field">
+                    <label for="mode">上传模式</label>
+                    <select id="mode">
+                        <option value="cors">CORS（进度精确统计，推荐）</option>
+                        <option value="nocors">no-cors（任意地址，估算统计）</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="grid-2">
+                <div class="field">
+                    <label for="chunkSize">单个数据块大小（MB）</label>
+                    <input type="number" id="chunkSize" min="0.1" step="0.1" value="5" inputmode="decimal">
+                    <p class="field-hint">生成一次随机数据复用;过大可能占内存或被服务端提前断开。</p>
+                </div>
+                <div class="field">
+                    <label for="speedLimit">速度上限（0 = 不限速）</label>
+                    <div class="input-group">
+                        <input type="number" id="speedLimit" min="0" step="1" value="0" inputmode="decimal">
+                        <select id="speedUnit" aria-label="速度单位">
+                            <option value="KB">KB/s</option>
+                            <option value="MB" selected>MB/s</option>
+                            <option value="Mbps">Mbps</option>
+                        </select>
+                    </div>
+                    <p class="field-hint">多线程共享该上限;设为 0 则全速运行。</p>
+                </div>
+            </div>
+
+            <div class="field-group-title">停止条件</div>
+            <div class="grid-3">
+                <div class="field">
+                    <label for="maxBytes">流量上限（MB，0 = 不限）</label>
+                    <input type="number" id="maxBytes" min="0" step="1" value="0" inputmode="numeric">
+                </div>
+                <div class="field">
+                    <label for="maxSeconds">运行时长（秒，0 = 不限）</label>
+                    <input type="number" id="maxSeconds" min="0" step="1" value="0" inputmode="numeric">
+                </div>
+                <div class="field">
+                    <label for="maxRequests">请求次数（0 = 不限）</label>
+                    <input type="number" id="maxRequests" min="0" step="1" value="0" inputmode="numeric">
+                </div>
+            </div>
+            <p class="field-hint">三项停止条件任意一项先达到即自动停止。上行流量同样计入套餐,请务必设置上限。</p>
+
+            <div class="checkbox-field">
+                <label class="checkbox-label">
+                    <input type="checkbox" id="wakeLock">
+                    <span>防息屏（保持屏幕常亮；浏览器需支持且页面在前台）</span>
+                </label>
+            </div>
+
+            <div class="controls">
+                <button id="startBtn" class="btn btn-primary">开始上传</button>
+                <button id="stopBtn" class="btn btn-secondary" disabled>停止</button>
+                <span id="statusText" class="status-text">就绪</span>
+            </div>
+        </section>
+
+        <!-- 实时统计 -->
+        <section class="card">
+            <h2 class="section-title">实时统计 <span class="section-note" id="runState"><span class="status-dot" id="statusDot"></span>就绪</span></h2>
+            <div class="stats-grid" id="statsCard">
+                <div class="stat stat-main" id="trafficCard">
+                    <span class="stat-label">已上传流量</span>
+                    <strong id="statBytes" class="stat-value">0 B</strong>
+                    <span id="statLimit" class="stat-sub">未设置上限</span>
+                    <div class="progress"><div id="progressFill" class="progress-fill"></div></div>
+                </div>
+                <div class="stat">
+                    <span class="stat-label">实时速度</span>
+                    <strong id="statSpeed" class="stat-value small">0 B/s</strong>
+                    <span id="statSpeedSub" class="stat-sub">0 Mbps</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-label">请求次数</span>
+                    <strong id="statRequests" class="stat-value small">0</strong>
+                    <span id="statErrors" class="stat-sub">失败 0</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-label">运行时长</span>
+                    <strong id="statDuration" class="stat-value small">00:00</strong>
+                    <span class="stat-sub">累计</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-label">平均速度</span>
+                    <strong id="statAvg" class="stat-value small">0 B/s</strong>
+                    <span class="stat-sub">总流量 / 时长</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-label">单次耗时</span>
+                    <strong id="statLatency" class="stat-value small">-</strong>
+                    <span class="stat-sub">最近请求均值</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-label">速度上限</span>
+                    <strong id="statBandwidth" class="stat-value small">-</strong>
+                    <span class="stat-sub">0 表示不限速</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- 实时速率图表 -->
+        <section class="card chart-card">
+            <div class="chart-head">
+                <h2 class="section-title">实时上行速率</h2>
+                <span id="chartHint" class="chart-hint">最近 60 秒 · 峰值 0</span>
+            </div>
+            <canvas id="speedChart" aria-label="实时上行速率图表"></canvas>
+        </section>
+
+        <section class="tips">
+            <h2>使用说明</h2>
+            <ul>
+                <li>本页通过反复 POST 随机数据消耗**上行流量**,与主页的下行消耗完全独立,可同时打开。</li>
+                <li>CORS 模式使用 XHR 上传进度事件精确统计已发送字节;目标需返回 <code>Access-Control-Allow-Origin</code>。</li>
+                <li>no-cors 模式可请求任意地址,浏览器仍会发送数据,但只能按数据块大小估算流量。</li>
+                <li>部分服务器会在收完 body 前就返回错误并断开连接,此时实际消耗可能低于统计值;建议用支持 POST 的地址。</li>
+                <li>「速度上限」为所有并发线程共享的总限速,采用令牌桶平滑控制;设为 0 即不限速。</li>
+                <li>全部逻辑均由浏览器端 JavaScript 完成,无服务端函数、无数据库、无构建步骤。</li>
+            </ul>
+            <p class="disclaimer">免责声明：本工具仅用于测试自有网络、设备与流量套餐，请遵守运营商及服务商条款，勿用于攻击、滥用或向第三方服务发送大量数据。</p>
+        </section>
+    </main>
+
+    <footer class="footer">
+        <div class="container">
+            <p>静态站点 · 支持 Cloudflare Workers / Pages / EdgeOne 部署</p>
+        </div>
+    </footer>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <script src="../js/upload.js"></script>
+    <script src="../js/pwa.js"></script>
+</body>
+</html>

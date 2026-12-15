@@ -9,9 +9,11 @@
   Access-Control-Allow-Methods: GET, HEAD, OPTIONS
   Access-Control-Allow-Headers: *
 
-# /files/*.bin 下的测试文件: 带 .bin 扩展名, 命中 Cloudflare 默认边缘缓存规则
+# 测试文件与音乐: 均为可缓存扩展名 (.bin/.png/.webp/.mp3), 命中 Cloudflare 默认边缘缓存规则
 # max-age 控制浏览器缓存, s-maxage 控制 CDN 边缘缓存
 /files/*
+  Cache-Control: public, max-age=86400, s-maxage=86400
+/music/*
   Cache-Control: public, max-age=86400, s-maxage=86400
 
 # 静态资源 (CSS/JS)

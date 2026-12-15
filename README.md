@@ -8,7 +8,8 @@
 
 ## 🔒 伪装设计
 
-- **根路径 `/`** 为 NetPulse 流量消耗主页 (`index.html`),页面顶部有按钮可跳转到 `/dl/`
+- **根路径 `/`** 为 NetPulse **下行**流量消耗主页 (`index.html`),顶部导航可切换到上传页与 `/dl/`
+- **上传页位于 `/upload/`** (`upload/index.html`),独立消耗上行流量,与下行页完全分开
 - **下载页位于 `/dl/`** (`dl/index.html`),已设置 `<meta name="robots" content="noindex, nofollow">` 防止搜索引擎收录
 - `/netpulse/` 保留为**兼容跳转页**,会自动回到根目录;主页同样设置 `noindex, nofollow`
 - 仍附带 `50x.html` 错误页,页面文案不出现敏感字眼
@@ -19,13 +20,16 @@
 
 ## ✨ 特性
 
-- 📦 提供 10 种标准大小文件 (1KB ~ 25MB),内容为随机字节不可压缩
+- 📦 提供 10 种标准大小文件 (1KB ~ 25MB),每种含 `.bin` 纯随机字节与 `.png` / `.webp` 随机像素图片,扩展名均命中 CDN 缓存
+- 🎵 内置 94 首真实 mp3 (转码后 1–25MB),统一命名为 `歌手-歌名.mp3`,由用户音乐库转码而来
 - 🌙 主题默认跟随系统 (`prefers-color-scheme`),右上角可手动切换并记住偏好;手动设置后不再随系统变化
 - 📱 移动端响应式适配,文件逐行居中显示
-- 📋 每个文件提供「下载」与「复制直链」按钮
+- 📋 `/dl/` 按「二进制 / 图片 / 音乐」分类展示,分类默认收起,可一键展开全部;每个文件提供「下载」与「复制直链」按钮
 - ⚡ 纯静态,无需构建,直接上传即用
 - 🌐 全站 CORS: `Access-Control-Allow-Origin: *`,支持跨源 fetch
-- 🩸 根路径流量消耗面板: 多线程反复请求、实时速率图表、流量/时长/次数停止条件、防息屏
+- 🩸 根路径**下行**流量面板: 多线程反复请求、实时速率图表、流量/时长/次数停止条件、防息屏、**多线程共享限速**
+- ⬆️ `/upload/` **上行**流量面板: 多线程 POST 随机数据、XHR 精确上传进度、独立限速与停止条件
+- 🎛️ 页面外观优化: 卡片层次、分组标题、状态指示灯、页面切换导航,移动端自适应
 - 🌍 底部出口地址检测: 国内/国外 IPv4、IPv6,以及百度 / Cloudflare 连通性延迟
 - 📲 PWA 支持: 可安装到桌面 / 主屏幕,应用外壳离线可用,不影响跨域测速
 - 🐍 配套 Python 脚本: 生成文件 / 批量循环下载
@@ -43,6 +47,8 @@ download_webpage/
 ├── icons/                  # PWA 图标 (192 / 512)
 │   ├── icon-192.png
 │   └── icon-512.png
+├── upload/                 # 上行流量消耗面板
+│   └── index.html          #   访问 /upload/ 打开
 ├── dl/                     # 下载面板
 │   └── index.html          #   访问 /dl/ 打开
 ├── netpulse/               # 兼容跳转页 (自动回到根目录)
@@ -51,21 +57,24 @@ download_webpage/
 │   ├── style.css           # 明暗主题样式 (含移动端适配)
 │   └── netpulse.css        # NetPulse 专用样式 + IP 检测卡片
 ├── js/
-│   ├── main.js             # /dl/ 文件列表渲染 / 主题切换 / 复制链接
-│   ├── netpulse.js         # 多线程请求 / 统计 / 图表 / 停止条件 / IP 检测
+│   ├── main.js             # /dl/ 分类折叠文件清单 / 主题切换 / 复制链接
+│   ├── netpulse.js         # 多线程请求 / 限速 / 统计 / 图表 / 停止条件 / IP 检测
+│   ├── upload.js           # 上行 POST / 限速 / 上传进度统计 / 图表
 │   ├── nodes.js            # 闲云博客 + net.wfso.cn 共 250 个公开测速节点 (静态数据)
+│   ├── music-manifest.js   # music/ 目录 mp3 清单 (自动生成)
 │   └── pwa.js              # Service Worker 注册
-├── files/                  # 测试文件目录 (1KB - 25MB, 每个规格两份, 共 20 个文件)
-│   ├── 1KB / 1KB.bin       #   无扩展名: 兼容旧直链; .bin: 网页默认, 命中 CDN 缓存
-│   ├── 10KB / 10KB.bin
-│   ├── 100KB / 100KB.bin
-│   ├── 512KB / 512KB.bin
-│   ├── 1MB / 1MB.bin
-│   ├── 5MB / 5MB.bin
-│   ├── 10MB / 10MB.bin
-│   ├── 15MB / 15MB.bin
-│   ├── 20MB / 20MB.bin
-│   └── 25MB / 25MB.bin
+├── files/                  # 测试文件目录 (1KB - 25MB, 共 40 个文件)
+│   ├── 1KB / 1KB.bin / 1KB.png / 1KB.webp
+│   ├── 10KB / 10KB.bin / 10KB.png / 10KB.webp
+│   ├── 100KB / 100KB.bin / 100KB.png / 100KB.webp
+│   ├── 512KB / 512KB.bin / 512KB.png / 512KB.webp
+│   ├── 1MB / 1MB.bin / 1MB.png / 1MB.webp
+│   ├── 5MB / 5MB.bin / 5MB.png / 5MB.webp
+│   ├── 10MB / 10MB.bin / 10MB.png / 10MB.webp
+│   ├── 15MB / 15MB.bin / 15MB.png / 15MB.webp
+│   ├── 20MB / 20MB.bin / 20MB.png / 20MB.webp
+│   └── 25MB / 25MB.bin / 25MB.png / 25MB.webp
+├── music/                  # 94 首真实 mp3 (转码后 1-25MB, 歌手-歌名.mp3)
 ├── scripts/
 │   ├── generate_files.py   # 生成不同大小测试文件
 │   └── download_test.py    # 批量循环下载脚本
@@ -82,20 +91,28 @@ download_webpage/
 
 ## 📦 可用文件
 
-> **双份兼容**: 每个规格同时提供无扩展名文件 (`/files/25MB`,兼容原有直链与脚本) 和 `.bin` 副本 (`/files/25MB.bin`,网页与 CLI 默认使用,可命中 Cloudflare 默认缓存规则)。两者内容一致。生成脚本会同时生成两份。
+> **四类文件**:
+> - `/files/25MB` — 无扩展名,兼容原有直链与脚本
+> - `/files/25MB.bin` — 随机字节,网页与 CLI 默认使用
+> - `/files/25MB.png`、`/files/25MB.webp` — 随机像素图片,压缩率低,扩展名命中 CDN 缓存
+> - `/music/歌手-歌名.mp3` — 94 首真实音乐,转码后 1–25MB
+>
+> 图片大小控制在标称值 ±0.2% 内;音乐由用户音乐库 flac 转码为 192kbps mp3。
 
-| 文件名 | 大小 | 字节数 |
-|--------|------|--------|
-| 1KB / 1KB.bin | 1 KB | 1,024 |
-| 10KB / 10KB.bin | 10 KB | 10,240 |
-| 100KB / 100KB.bin | 100 KB | 102,400 |
-| 512KB / 512KB.bin | 512 KB | 524,288 |
-| 1MB / 1MB.bin | 1 MB | 1,048,576 |
-| 5MB / 5MB.bin | 5 MB | 5,242,880 |
-| 10MB / 10MB.bin | 10 MB | 10,485,760 |
-| 15MB / 15MB.bin | 15 MB | 15,728,640 |
-| 20MB / 20MB.bin | 20 MB | 20,971,520 |
-| 25MB / 25MB.bin | 25 MB | 26,214,400 |
+| 规格 | 二进制 | 图片 | 标称字节数 |
+|------|--------|------|-----------|
+| 1KB | 1KB / 1KB.bin | 1KB.png / 1KB.webp | 1,024 |
+| 10KB | 10KB / 10KB.bin | 10KB.png / 10KB.webp | 10,240 |
+| 100KB | 100KB / 100KB.bin | 100KB.png / 100KB.webp | 102,400 |
+| 512KB | 512KB / 512KB.bin | 512KB.png / 512KB.webp | 524,288 |
+| 1MB | 1MB / 1MB.bin | 1MB.png / 1MB.webp | 1,048,576 |
+| 5MB | 5MB / 5MB.bin | 5MB.png / 5MB.webp | 5,242,880 |
+| 10MB | 10MB / 10MB.bin | 10MB.png / 10MB.webp | 10,485,760 |
+| 15MB | 15MB / 15MB.bin | 15MB.png / 15MB.webp | 15,728,640 |
+| 20MB | 20MB / 20MB.bin | 20MB.png / 20MB.webp | 20,971,520 |
+| 25MB | 25MB / 25MB.bin | 25MB.png / 25MB.webp | 26,214,400 |
+
+**音乐文件** (`/music/`): 薛之谦、周杰伦、林俊杰、G.E.M. 邓紫棋、王菲、叶炫清、Justin Bieber 等 94 首,大小 3.4MB–11MB,均小于 25MB。清单由 `js/music-manifest.js` 自动生成。
 
 文件内容为 **随机字节**,不可压缩,能真实反映下载带宽。
 
@@ -278,9 +295,9 @@ bash scripts/download_traffic.sh https://your-site.example.com range 1M 5M --loo
 打开 `https://<你的域名>/`,无需脚本即可在浏览器端消耗流量:
 
 1. 选择目标文件: 默认使用本站 `/files/25MB.bin`,另内置来自 `https://lolicp.com/api/wasted_traffic_plus/` 与 `https://net.wfso.cn/` 的公开测速节点,**合并去重后共 250 个、37 个厂商分组**;已全量重新探测 CORS(189 个支持 / 61 个不支持),在选项中标注 `[CORS]` / `[需no-cors]`,也可填写自定义直链
-2. 设置并发线程 (1-32)、停止条件 (流量上限 / 时长 / 请求次数,任一先到即停)
+2. 设置并发线程 (1-32)、**速度上限 (0 = 不限速,支持 KB/s / MB/s / Mbps,多线程共享令牌桶)**、停止条件 (流量上限 / 时长 / 请求次数,任一先到即停)
 3. 点击「开始消耗」,页面会反复请求目标文件并实时统计总流量、速度、请求次数与延迟
-4. 请求自动附加随机参数绕过缓存; 可选开启防息屏,点击总流量卡片可快速设置上限
+4. 外部节点请求自动附加随机参数绕过缓存,本站文件用稳定 URL 命中 CDN 缓存; 可选开启防息屏,点击总流量卡片可快速设置上限
 5. 页面底部为出口地址窗口: 国内 / 国外 IPv4、IPv6 (`v4.ipgg.cn` / `v6.ipgg.cn` / `v4.wuxie.de` / `v6.wuxie.de`),以及百度 / Cloudflare 连通性延迟; 回到前台自动刷新,也可点「刷新」手动触发
 
 **请求模式说明:**
@@ -288,9 +305,24 @@ bash scripts/download_traffic.sh https://your-site.example.com range 1M 5M --loo
 - `CORS` (默认): 可读取实际下载字节数,统计准确。本站文件已开启 `Access-Control-Allow-Origin`,外部资源需自行确认支持 CORS
 - `no-cors`: 适用于任意链接,浏览器仍会传输响应体,但 JS 无法读取大小,流量按「预计大小」估算
 
-该页面 100% 由浏览器端 JavaScript 实现,**不产生任何服务端函数 (Function) 调用**,也不写磁盘。
+### 6. 上行流量消耗面板 (`/upload/`)
 
-### 6. PWA (安装到桌面)
+打开 `https://<你的域名>/upload/`,通过反复 POST 随机数据消耗**上行流量**,与主页的下行消耗完全独立:
+
+1. 选择上传目标: 内置 httpbin / Postman Echo / Cloudflare Speed 等支持 POST 的地址,也可填自定义地址
+2. 设置并发线程 (1-16)、单个数据块大小 (默认 5MB)、速度上限 (0 = 不限速)、停止条件
+3. 点击「开始上传」后实时统计已上传流量、上行速度、请求次数与该次耗时
+
+**上传模式说明:**
+
+- `CORS`: 使用 XHR 的 `upload.onprogress` 精确统计**实际发送**的字节数;目标需返回 `Access-Control-Allow-Origin`
+- `no-cors`: 可请求任意地址,浏览器仍会发送数据,但只能按数据块大小估算;部分服务端提前断开时实际消耗可能低于估算
+
+> 上行流量同样计入套餐,建议务必设置流量上限。不要向第三方服务发送大量数据。
+
+两个面板 100% 由浏览器端 JavaScript 实现,**不产生任何服务端函数 (Function) 调用**,也不写磁盘。
+
+### 7. PWA (安装到桌面)
 
 在 **HTTPS** 环境 (或 `localhost`) 下访问主页,浏览器会自动注册 Service Worker:
 
@@ -376,12 +408,15 @@ wrangler pages deploy . --project-name=download-webpage
 ## 📝 技术说明
 
 - 文件内容使用 `os.urandom` / `random.randbytes` 生成,为**随机字节**,CDN 无法压缩,测试结果真实
-- 测试文件双份共存: 无扩展名文件 (`/files/25MB`) 兼容旧直链,`.bin` 副本 (`/files/25MB.bin`) 供网页与 CLI 默认使用。Cloudflare 默认只缓存白名单扩展名,`.bin` 命中缓存规则;无扩展名文件仍保留供旧配置使用。`_headers` / `edgeone.json` 的 `/files/*` 同时设置 `max-age`(浏览器)与 `s-maxage`(CDN 边缘)各 1 天
+- 测试文件与音乐使用可缓存扩展名: `.bin` / `.png` / `.webp` / `.mp3` 均在 Cloudflare 默认缓存白名单内;无扩展名文件仅保留兼容旧直链。`_headers` / `edgeone.json` 为 `/files/*` 与 `/music/*` 设置 `max-age`(浏览器)与 `s-maxage`(CDN 边缘)各 1 天
+- 图片用 Pillow 生成随机 RGB 像素并二分搜索尺寸,大小控制在标称值 ±0.2%;音乐由 ffmpeg 从 flac 转 192kbps mp3,统一命名 `歌手-歌名.mp3`
+- Service Worker 不缓存 `/files/` 与 `/music/` 下的大文件,避免占用访客存储空间
 - NetPulse 对本站 `/files/*.bin` 使用稳定 URL(不加随机参数)以命中缓存;外部测速节点仍加随机参数确保消耗真实流量
 - 主页资源使用根目录相对路径 (`files/`、`css/`、`js/`),下载页使用 `../files/`,均适配任意部署域名 (含 GitHub Pages 子路径)
 - 主题默认跟随系统,首屏由 `<head>` 内联脚本同步设置以避免闪烁;仅当用户手动切换后才写入 `localStorage` 并固定偏好
 - 移动端已修正导航按钮文字与背景的对比度,按钮在明暗主题下均清晰可读
-- 主页与 `/dl/` 均已加 `noindex,nofollow`,不会被搜索引擎收录
+- 主页、`/upload/`、`/dl/` 均已加 `noindex,nofollow`,不会被搜索引擎收录
+- 两个流量面板共用令牌桶限速算法 (共享上限、串行扣减令牌),上行页通过 XHR 上传进度精确计数,no-cors 模式按块大小估算
 - CORS 头只在 `_headers` / `edgeone.json` 中各写一条通配规则,避免多规则拼接导致 `Access-Control-Allow-Origin` 值非法
 - `/netpulse/` 仅保留兼容跳转页 (`meta refresh` + `location.replace`),旧链接不会 404;所有平台静态托管直接可用,无需重写规则或函数
 - 出口 IP 检测使用公共纯文本接口,连通性通过 `no-cors` 请求计时,不在服务端产生任何请求

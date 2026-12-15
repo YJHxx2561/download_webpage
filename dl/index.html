@@ -19,6 +19,65 @@
         })();
     </script>
     <link rel="stylesheet" href="../css/style.css">
+    <style>
+        /* 分类折叠面板 (仅 /dl/ 使用) */
+        .file-list { gap: 14px; }
+        details.category {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            overflow: hidden;
+        }
+        details.category > summary {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 15px 18px;
+            cursor: pointer;
+            list-style: none;
+            font-weight: 600;
+            font-size: 1rem;
+            user-select: none;
+        }
+        details.category > summary::-webkit-details-marker { display: none; }
+        details.category > summary::before {
+            content: "▸";
+            color: var(--primary);
+            font-size: 1.1rem;
+            transition: transform 0.15s ease;
+        }
+        details.category[open] > summary::before { transform: rotate(90deg); }
+        details.category > summary:hover { background: var(--bg-alt); }
+        .category-icon { font-size: 1.1rem; }
+        .category-meta {
+            margin-left: auto;
+            font-size: 0.8rem;
+            font-weight: 400;
+            color: var(--text-muted);
+        }
+        .category-body {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            padding: 4px 12px 14px;
+            border-top: 1px solid var(--border);
+        }
+        .category-body .file-row {
+            box-shadow: none;
+            background: var(--bg-alt);
+            justify-content: flex-start;
+        }
+        .category-body .file-row:hover { transform: none; }
+        .category-body .file-name { flex: 1; text-align: left; }
+        .expand-all {
+            margin-left: auto;
+        }
+        @media (max-width: 600px) {
+            details.category > summary { padding: 13px 14px; font-size: 0.92rem; }
+            .category-meta { font-size: 0.72rem; }
+        }
+    </style>
 </head>
 <body>
     <header class="header">
@@ -36,6 +95,7 @@
         <section class="info-bar">
             <span id="fileCount" class="info-item">文件数: -</span>
             <span id="totalSize" class="info-item">总大小: -</span>
+            <button id="toggleAll" class="btn btn-secondary btn-sm expand-all" title="展开或收起所有分类">全部展开</button>
             <button id="downloadAll" class="btn btn-secondary btn-sm" title="依次下载所有文件">全部下载</button>
         </section>
 
@@ -46,9 +106,10 @@
         <section class="tips">
             <h2>使用说明</h2>
             <ul>
-                <li>点击「下载」按钮可直接下载对应文件</li>
-                <li>点击「复制链接」可复制文件直链,用于 wget / curl 等工具</li>
-                <li>文件内容为随机字节,不可压缩,可真实反映下载速度</li>
+                <li>文件按类型分为「二进制 / 图片 / 音乐」三类,点击分类标题展开,默认全部收起</li>
+                <li>点击「下载」按钮可直接下载对应文件;「复制链接」用于 wget / curl 等工具</li>
+                <li>二进制与图片为随机字节,不可压缩,可真实反映下载速度;音乐为真实 mp3 文件</li>
+                <li>图片与 mp3 扩展名命中 CDN 缓存规则,二进制文件带 <code>.bin</code> 扩展名同样可缓存</li>
                 <li>配合 <code>scripts/download_test.py</code> 可批量循环下载进行下载测试</li>
             </ul>
         </section>
@@ -62,6 +123,7 @@
 
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
+    <script src="../js/music-manifest.js"></script>
     <script src="../js/main.js"></script>
 </body>
 </html>

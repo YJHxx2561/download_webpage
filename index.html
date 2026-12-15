@@ -39,9 +39,12 @@
     </header>
 
     <main class="main container">
-        <nav class="np-nav">
-            <a class="btn btn-secondary btn-sm" href="dl/">打开 /dl 下载测试 →</a>
-            <span class="np-nav-path">首页</span>
+        <nav class="mode-switch">
+            <a class="active" href="./">↓ 下行流量</a>
+            <a href="upload/">↑ 上传流量</a>
+            <a href="dl/">下载测试</a>
+            <span class="switch-spacer"></span>
+            <span class="np-nav-path">NetPulse</span>
         </nav>
 
         <!-- 测试设置 -->
@@ -71,6 +74,7 @@
                 <p class="field-hint">另内置闲云 / wfso 公开节点 250 个：标注 <code>[CORS]</code> 统计准确，<code>[需no-cors]</code> 请切换请求模式。</p>
             </div>
 
+            <div class="field-group-title">运行参数</div>
             <div class="grid-2">
                 <div class="field">
                     <label for="threads">并发线程</label>
@@ -88,10 +92,24 @@
                 </div>
             </div>
 
-            <div class="field" id="expectedField" hidden>
-                <label for="expectedMB">no-cors 模式下每次请求的预计大小（MB）</label>
-                <input type="number" id="expectedMB" min="0.1" step="0.1" value="10" inputmode="decimal">
-                <p class="field-hint warn-hint">该模式无法读取响应体,流量按此值估算；页面会自动加缓存绕过参数并稍作等待,让传输完成。</p>
+            <div class="grid-2">
+                <div class="field">
+                    <label for="speedLimit">速度上限（0 = 不限速）</label>
+                    <div class="input-group">
+                        <input type="number" id="speedLimit" min="0" step="1" value="0" inputmode="decimal">
+                        <select id="speedUnit" aria-label="速度单位">
+                            <option value="KB">KB/s</option>
+                            <option value="MB" selected>MB/s</option>
+                            <option value="Mbps">Mbps</option>
+                        </select>
+                    </div>
+                    <p class="field-hint">多线程共享该上限;设为 0 则全速运行。</p>
+                </div>
+                <div class="field">
+                    <label for="chunkKB">no-cors 模式估算大小（MB）</label>
+                    <input type="number" id="expectedMB" min="0.1" step="0.1" value="10" inputmode="decimal">
+                    <p class="field-hint">no-cors 无法读取响应体,流量按此值估算。</p>
+                </div>
             </div>
 
             <div class="grid-3">
@@ -126,9 +144,9 @@
 
         <!-- 实时统计 -->
         <section class="card">
-            <h2 class="section-title">实时统计 <span class="section-note">点击总流量卡片可定位流量上限设置</span></h2>
+            <h2 class="section-title">实时统计 <span class="section-note" id="runState"><span class="status-dot" id="statusDot"></span>就绪</span></h2>
             <div class="stats-grid" id="statsCard" title="设置流量上限">
-                <div class="stat stat-main">
+                <div class="stat stat-main" id="trafficCard">
                     <span class="stat-label">总流量</span>
                     <strong id="statBytes" class="stat-value">0 B</strong>
                     <span id="statLimit" class="stat-sub">未设置上限</span>
@@ -218,7 +236,9 @@
                 <li>内置闲云博客与 net.wfso.cn 的公开测速节点共 250 个（按厂商分组）,已逐个重新探测 CORS：189 个支持、61 个不支持；标注可能随目标站点变化。</li>
                 <li>也可填写自己的文件直链；<code>CORS</code> 模式要求目标返回 <code>Access-Control-Allow-Origin</code>,否则统计会失败。</li>
                 <li>任意链接可选 <code>no-cors</code> 模式继续消耗流量，但无法读取响应体，流量为估算值。</li>
-                <li>请求会自动附加随机参数绕过缓存，避免 CDN / 浏览器缓存导致不产生真实流量。</li>
+                <li>外部节点请求会自动附加随机参数绕过缓存；本站文件使用稳定 URL 命中 CDN 缓存以获得更快速度。</li>
+                <li>「速度上限」为所有并发线程共享的总限速,采用令牌桶平滑控制;设为 0 即不限速。</li>
+                <li>需要消耗上行流量请切换到「↑ 上传流量」页面,两个页面相互独立。</li>
                 <li>手机端挂后台可能被系统清理，请保持页面在前台；可选开启「防息屏」。</li>
                 <li>全部逻辑均由浏览器端 JavaScript 完成，无服务端函数、无数据库、无构建步骤。</li>
             </ul>
